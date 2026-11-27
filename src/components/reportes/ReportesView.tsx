@@ -239,8 +239,8 @@ export default function ReportesView({
 
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
-      <p className="mb-2 text-sm font-semibold text-ink">{titulo}</p>
+    <div className="rounded-[28px] border border-border bg-surface/70 p-5 sm:p-6">
+      <p className="titulo-display mb-3 text-[22px] font-semibold text-ink">{titulo}</p>
       {children}
     </div>
   );
@@ -248,9 +248,13 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
 
 function Fila({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
   return (
-    <div className={`flex justify-between py-1 text-sm ${strong ? "font-bold" : "text-ink-soft"}`}>
-      <span>{label}</span>
-      <span className="font-mono">{money(value)}</span>
+    <div
+      className={`flex items-baseline justify-between gap-3 py-1.5 ${
+        strong ? "mt-1 border-t border-border pt-3 text-ink" : "text-sm text-ink-soft"
+      }`}
+    >
+      <span className={strong ? "text-sm font-semibold" : ""}>{label}</span>
+      <span className={strong ? "titulo-display text-[26px] font-semibold" : "font-mono"}>{money(value)}</span>
     </div>
   );
 }

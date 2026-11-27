@@ -88,17 +88,17 @@ export default function ComprasVsVentas({ datos, subtitulo }: { datos: PuntoMes[
   const saltoEtiqueta = Math.max(1, Math.ceil(datos.length / 16));
 
   return (
-    <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
+    <div className="rounded-[28px] border border-border bg-surface/70 p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-ink">Compras vs. Ventas</p>
+          <p className="titulo-display text-[24px] font-semibold text-ink">Compras vs. Ventas</p>
           <p className="text-xs text-ink-faint">{subtitulo}</p>
           <div className="mt-1 flex gap-4 text-xs text-ink-soft">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-copper" /> Ventas {money(totalV)}
+              <span className="h-2.5 w-2.5 rounded-full bg-verde" /> Ventas {money(totalV)}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-ink-faint" /> Compras {money(totalC)}
+              <span className="h-2.5 w-2.5 rounded-full bg-accent" /> Compras {money(totalC)}
             </span>
           </div>
         </div>
@@ -107,7 +107,7 @@ export default function ComprasVsVentas({ datos, subtitulo }: { datos: PuntoMes[
             <>
               <p className="font-semibold capitalize text-ink">{sel.titulo}</p>
               <p className="text-ink-soft">
-                Ventas <b className="font-mono text-copper">{money(sel.ventas)}</b> · Compras{" "}
+                Ventas <b className="font-mono text-verde">{money(sel.ventas)}</b> · Compras{" "}
                 <b className="font-mono text-ink">{money(sel.compras)}</b>
               </p>
               <p className={sel.ventas - sel.compras >= 0 ? "text-success" : "text-danger"}>
@@ -120,10 +120,10 @@ export default function ComprasVsVentas({ datos, subtitulo }: { datos: PuntoMes[
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-56 w-full" role="img" aria-label="Gráfico de compras y ventas por mes">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Gráfico de compras y ventas por mes">
         {[0.25, 0.5, 0.75, 1].map((p) => (
           <g key={p}>
-            <line x1={PAD_L} x2={W} y1={(H - PAD_B) * (1 - p)} y2={(H - PAD_B) * (1 - p)} stroke="var(--border)" strokeDasharray="3 4" />
+            <line x1={PAD_L} x2={W} y1={(H - PAD_B) * (1 - p)} y2={(H - PAD_B) * (1 - p)} stroke="rgba(22,22,15,0.08)" strokeDasharray="3 5" />
             <text x={2} y={(H - PAD_B) * (1 - p) - 3} fontSize={9} fill="var(--ink-faint)">
               {abreviado(max * p)}
             </text>
@@ -142,8 +142,8 @@ export default function ComprasVsVentas({ datos, subtitulo }: { datos: PuntoMes[
               style={{ opacity: atenuado ? 0.45 : 1, transition: "opacity 150ms ease-out" }}
             >
               <rect x={PAD_L + i * anchoGrupo} y={0} width={anchoGrupo} height={H} fill="transparent" />
-              <rect x={x - barra - 1} y={H - PAD_B - hV} width={barra} height={hV} rx={3} fill="var(--copper)" />
-              <rect x={x + 1} y={H - PAD_B - hC} width={barra} height={hC} rx={3} fill="var(--ink-faint)" />
+              <rect x={x - barra - 1} y={H - PAD_B - hV} width={barra} height={hV} rx={3} fill="var(--verde)" />
+              <rect x={x + 1} y={H - PAD_B - hC} width={barra} height={hC} rx={3} fill="var(--accent)" />
               <text x={x} y={H - 6} textAnchor="middle" fontSize={10} fill="var(--ink-soft)">
                 {i % saltoEtiqueta === 0 ? d.etiqueta : ""}
               </text>

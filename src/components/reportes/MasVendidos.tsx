@@ -77,10 +77,10 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
   const maximo = Math.max(1, ...visibles.map((r) => (orden === "unidades" ? r.unidades : r.importe)));
 
   return (
-    <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
+    <div className="rounded-[28px] border border-border bg-surface/70 p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-ink">Artículos más vendidos</p>
+          <p className="titulo-display text-[24px] font-semibold text-ink">Artículos más vendidos</p>
           <p className="text-xs text-ink-faint">Según el período elegido arriba · descuenta las notas de crédito</p>
         </div>
         <div className="flex gap-1">
@@ -114,9 +114,9 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
             {visibles.map((r, i) => {
               const valor = orden === "unidades" ? r.unidades : r.importe;
               return (
-                <div key={r.clave} className="relative overflow-hidden rounded-lg border border-border px-3 py-2">
+                <div key={r.clave} className="relative overflow-hidden rounded-2xl border border-border bg-surface px-4 py-2.5">
                   <div
-                    className="absolute inset-y-0 left-0 bg-copper-soft"
+                    className="absolute inset-y-0 left-0 bg-accent-soft"
                     style={{ width: `${(valor / maximo) * 100}%` }}
                     aria-hidden
                   />

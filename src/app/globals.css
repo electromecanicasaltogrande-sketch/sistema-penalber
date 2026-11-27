@@ -1,25 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f4f3ef;
-  --surface: #ffffff;
-  --ink: #1b2028;
-  --ink-soft: #5b6472;
-  --ink-faint: #9198a3;
-  --sidebar: #171b24;
-  --sidebar-ink: #c7cbd4;
-  --sidebar-ink-dim: #767e8c;
-  --copper: #be6a2e;
-  --copper-dark: #9a5322;
-  --copper-soft: #f4e3ce;
-  --success: #2f8f5b;
-  --success-soft: #e4f3ea;
-  --danger: #d6483f;
-  --danger-soft: #fbe7e5;
-  --warning: #c98a2a;
-  --warning-soft: #fbf0dc;
-  --border: #e4e1d9;
-  --radius: 10px;
+  /* Paleta cálida: fondo crema, tinta casi negra, mostaza y verde de acento. */
+  --bg: #f2eee4;
+  --surface: #fbf9f4;
+  --ink: #16160f;
+  --ink-soft: #5f5b4e;
+  --ink-faint: #7a7566;
+  --sidebar: #16160f;
+  --sidebar-ink: #e9e4d6;
+  --sidebar-ink-dim: #8f8a78;
+  /* "copper" es el color de las acciones principales (botones, chips activos). */
+  --copper: #16160f;
+  --copper-dark: #34332a;
+  --copper-soft: #f6e8b6;
+  --accent: #e8b931;
+  --accent-soft: #f6e8b6;
+  --accent-ink: #4a3d0e;
+  --verde: #1e5b45;
+  --success: #1e5b45;
+  --success-soft: #dceade;
+  --danger: #c93a25;
+  --danger-soft: #f7e1db;
+  --warning: #8a6408;
+  --warning-soft: #f8ecc4;
+  --border: #e3ddcf;
+  --radius: 22px;
 }
 
 @theme inline {
@@ -34,6 +40,10 @@
   --color-copper: var(--copper);
   --color-copper-dark: var(--copper-dark);
   --color-copper-soft: var(--copper-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-verde: var(--verde);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
@@ -42,14 +52,25 @@
   --color-warning-soft: var(--warning-soft);
   --color-border: var(--border);
   --radius-app: var(--radius);
+  --radius-lg: 12px;
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
   --font-mono: var(--font-mono);
 }
 
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(900px 520px at 8% -6%, #f7e6c8 0%, rgba(247, 230, 200, 0) 70%),
+    radial-gradient(960px 620px at 100% 100%, #d6e5d3 0%, rgba(214, 229, 211, 0) 65%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
+}
+
+/* Títulos y montos grandes con la tipografía de display. */
+.titulo-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
 }
 
 /* Colores sólidos (sin color-mix/oklab) para los documentos imprimibles —
@@ -164,6 +185,10 @@ body {
   animation: dash-bar 320ms var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * 16ms + 100ms);
   transition: opacity 140ms var(--ease-out);
+}
+
+.dash-fade {
+  animation: dash-fade 260ms var(--ease-out) both;
 }
 
 .dash-tip {

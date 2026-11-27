@@ -27,23 +27,26 @@ export default function Sidebar({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[230px] flex-shrink-0 flex-col bg-sidebar px-3.5 py-5 text-sidebar-ink transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[236px] flex-shrink-0 flex-col bg-sidebar px-3 py-5 text-sidebar-ink transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="mb-3.5 border-b border-white/10 px-2.5 pb-5">
-          <span className="font-[family-name:var(--font-display)] text-[15.5px] font-bold text-white">
-            Peñalber
+        <div className="mb-3 flex items-center gap-2.5 px-2 pb-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-accent text-ink">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
+            </svg>
           </span>
-          <p className="mt-0.5 text-[10.5px] uppercase tracking-wider text-sidebar-ink-dim">
-            Sistema de gestión
-          </p>
+          <span>
+            <span className="titulo-display block text-[19px] font-semibold leading-tight text-white">Peñalber</span>
+            <span className="block text-[11px] text-sidebar-ink-dim">Sistema de gestión</span>
+          </span>
         </div>
 
         <nav className="flex-1 overflow-y-auto">
           {groups.map((group) => (
             <div key={group.label}>
-              <p className="px-3 pb-1.5 pt-3.5 text-[10px] font-semibold uppercase tracking-wider text-sidebar-ink-dim">
+              <p className="px-4 pb-1.5 pt-4 text-[10.5px] font-semibold uppercase tracking-wider text-sidebar-ink-dim">
                 {group.label}
               </p>
               {group.items.map((item) => {
@@ -56,15 +59,12 @@ export default function Sidebar({
                     key={item.href}
                     href={item.href}
                     onClick={onClose}
-                    className={`relative mb-0.5 block rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors ${
+                    className={`mb-0.5 block rounded-full px-4 py-2.5 text-[13.5px] font-medium transition-colors duration-150 ${
                       active
-                        ? "bg-gradient-to-r from-copper/25 to-copper/5 text-white"
-                        : "text-sidebar-ink hover:bg-white/5 hover:text-white"
+                        ? "bg-accent font-semibold text-ink"
+                        : "text-sidebar-ink hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
-                    {active && (
-                      <span className="absolute -left-1 top-2 bottom-2 w-[3px] rounded bg-copper" />
-                    )}
                     {item.label}
                   </Link>
                 );

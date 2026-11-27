@@ -17,19 +17,24 @@ export interface VentaDash {
   empresa_cuit: string;
 }
 
+export interface DeudaProveedor {
+  proveedor: string;
+  total: number;
+  facturas: number;
+  masAntigua: string;
+}
+
+// Formas de cobro con el color de su tarjeta (fondo, texto, texto secundario).
 const FORMAS = [
-  { id: "efectivo", label: "Efectivo" },
-  { id: "transferencia", label: "Transferencia" },
-  { id: "tarjeta", label: "Tarjeta" },
-  { id: "cheque", label: "Cheque / eCheq" },
-  { id: "cta_cte", label: "Cuenta corriente" },
+  { id: "efectivo", label: "Efectivo", bg: "#1E5B45", fg: "#F4F1E8", sub: "#CFE0D6" },
+  { id: "transferencia", label: "Transferencia", bg: "#E8B931", fg: "#16160F", sub: "#4A3D0E" },
+  { id: "cta_cte", label: "Cuenta corriente", bg: "#16160F", fg: "#F4F1E8", sub: "#C9C5B8" },
+  { id: "tarjeta", label: "Tarjeta", bg: "#C93A25", fg: "#FFFFFF", sub: "#FBE3DE" },
+  { id: "cheque", label: "Cheque / eCheq", bg: "#FBF9F4", fg: "#16160F", sub: "#5F5B4E" },
 ] as const;
 
 const CAMPO =
-  "rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-copper focus:ring-1 focus:ring-copper";
-
-const VERDE = "#2f8f5b";
-const COBRE = "#be6a2e";
+  "rounded-full border border-border bg-surface px-4 py-2 text-sm text-ink outline-none focus:border-ink focus:ring-1 focus:ring-ink";
 
 const fmtDia = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 const diaAr = (d: Date | string) => fmtDia.format(typeof d === "string" ? new Date(d) : d);
@@ -50,13 +55,53 @@ function formaDe(v: VentaDash): string | null {
 
 const neto = (v: VentaDash) => (v.doc_type.startsWith("nc_") ? -Number(v.total) : Number(v.total));
 
-export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]; cheques: Cheque[] }) {
+// Curva suave que pasa por todos los puntos (Catmull-Rom), sin bajar del piso.
+function curva(pts: [number, number][], piso: number): string {
+  if (pts.length === 0) return "";
+  if (pts.length === 1) return `M${pts[0][0]},${pts[0][1]}`;
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    const c1y = Math.min(piso, p1[1] + (p2[1] - p0[1]) / 6);
+    const c2y = Math.min(piso, p2[1] - (p3[1] - p1[1]) / 6);
+    d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${c1y} ${p2[0] - (p3[0] - p1[0]) / 6},${c2y} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+
+type Balde = {
+  total: number;
+  n: number;
+  facturado: number;
+  nFact: number;
+  formas: Record<string, number>;
+  cantFormas: Record<string, number>;
+};
+
+const baldeVacio = (): Balde => ({ total: 0, n: 0, facturado: 0, nFact: 0, formas: {}, cantFormas: {} });
+
+export default function DashboardView({
+  nombre,
+  ventas,
+  cheques,
+  deudas,
+}: {
+  nombre: string;
+  ventas: VentaDash[];
+  cheques: Cheque[];
+  deudas: DeudaProveedor[];
+}) {
   const [rango, setRango] = useState<7 | 14 | 30>(14);
   const [hover, setHover] = useState<number | null>(null);
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [ventasRango, setVentasRango] = useState<VentaDash[] | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [ahora, setAhora] = useState<Date | null>(null);
+  useEffect(() => setAhora(new Date()), []);
 
   // Con una sola fecha se ve ese día; con las dos, el rango.
   const d0 = desde || hasta;
@@ -96,11 +141,11 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
 
   const fuente = filtro ? (ventasRango ?? []) : ventas;
 
-  const porDia = useMemo(() => {
-    const m = new Map<string, { total: number; n: number; facturado: number; nFact: number; formas: Record<string, number> }>();
+  const porClave = useMemo(() => {
+    const m = new Map<string, Balde>();
     for (const v of fuente) {
       const k = porMes ? diaAr(v.creado_en).slice(0, 7) : diaAr(v.creado_en);
-      const d = m.get(k) ?? { total: 0, n: 0, facturado: 0, nFact: 0, formas: {} };
+      const d = m.get(k) ?? baldeVacio();
       d.total += neto(v);
       d.n += 1;
       if (v.doc_type.startsWith("factura")) {
@@ -108,7 +153,10 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
         d.nFact += 1;
       }
       const f = formaDe(v);
-      if (f) d.formas[f] = (d.formas[f] ?? 0) + Number(v.total);
+      if (f) {
+        d.formas[f] = (d.formas[f] ?? 0) + Number(v.total);
+        d.cantFormas[f] = (d.cantFormas[f] ?? 0) + 1;
+      }
       m.set(k, d);
     }
     return m;
@@ -120,18 +168,7 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
     return diaAr(d);
   };
 
-  const dHoy = porDia.get(diasAtras(0));
-  const dAyer = porDia.get(diasAtras(1));
-  const totalHoy = dHoy?.total ?? 0;
-  const variacion = dAyer && dAyer.total > 0 ? ((totalHoy - dAyer.total) / dAyer.total) * 100 : null;
-
-  const spark = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => porDia.get(diasAtras(6 - i))?.total ?? 0),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [porDia],
-  );
-
-  // Claves de las barras: últimos N días, o los días/meses del rango elegido.
+  // Claves de los puntos del gráfico: últimos N días, o los días/meses del rango elegido.
   const claves = useMemo(() => {
     if (!filtro) return Array.from({ length: rango }, (_, i) => diasAtras(rango - 1 - i));
     const out: string[] = [];
@@ -148,243 +185,380 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtro, d0, d1, porMes, rango]);
 
-  const totalesRango = useMemo(() => {
-    let total = 0;
-    let n = 0;
-    let efectivo = 0;
-    let facturado = 0;
-    let nFact = 0;
-    for (const d of porDia.values()) {
-      total += d.total;
-      n += d.n;
-      efectivo += d.formas.efectivo ?? 0;
-      facturado += d.facturado;
-      nFact += d.nFact;
+  const sumar = (keys: string[]) => {
+    const r = baldeVacio();
+    for (const k of keys) {
+      const d = porClave.get(k);
+      if (!d) continue;
+      r.total += d.total;
+      r.n += d.n;
+      r.facturado += d.facturado;
+      r.nFact += d.nFact;
+      for (const [f, v] of Object.entries(d.formas)) r.formas[f] = (r.formas[f] ?? 0) + v;
+      for (const [f, v] of Object.entries(d.cantFormas)) r.cantFormas[f] = (r.cantFormas[f] ?? 0) + v;
     }
-    return { total, n, efectivo, facturado, nFact };
-  }, [porDia]);
+    return r;
+  };
 
-  const dias = useMemo(
-    () =>
-      claves.map((key) => {
-        const d = porDia.get(key);
-        const fecha = new Date((porMes ? key + "-01" : key) + "T12:00:00");
-        const efectivo = d?.formas.efectivo ?? 0;
-        const otros = Object.entries(d?.formas ?? {}).reduce((s, [k, v]) => (k === "efectivo" ? s : s + v), 0);
-        return {
-          key,
-          label: porMes
-            ? fecha.toLocaleDateString("es-AR", { month: "short", year: "2-digit" })
-            : claves.length <= 7
-              ? fecha.toLocaleDateString("es-AR", { weekday: "short" })
-              : fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }),
-          efectivo,
-          otros,
-          suma: efectivo + otros,
-          n: d?.n ?? 0,
-          total: d?.total ?? 0,
-          formas: d?.formas ?? {},
-        };
-      }),
-    [porDia, claves, porMes],
-  );
+  // Los números grandes: hoy, o el período elegido. Las formas de cobro y el gráfico: el período del gráfico.
+  const hoyKey = diasAtras(0);
+  const principal = sumar(filtro ? claves : [hoyKey]);
+  const ayer = porClave.get(diasAtras(1));
+  const variacion = !filtro && ayer && ayer.total > 0 ? ((principal.total - ayer.total) / ayer.total) * 100 : null;
+  const delGrafico = sumar(claves);
+  const totalFormas = FORMAS.reduce((s, f) => s + (delGrafico.formas[f.id] ?? 0), 0);
 
-  const maxDia = Math.max(1, ...dias.map((d) => d.suma));
+  const puntos = claves.map((key) => {
+    const d = porClave.get(key);
+    const fecha = new Date((porMes ? key + "-01" : key) + "T12:00:00");
+    return {
+      key,
+      fecha,
+      label: porMes
+        ? fecha.toLocaleDateString("es-AR", { month: "short", year: "2-digit" })
+        : claves.length <= 7
+          ? fecha.toLocaleDateString("es-AR", { weekday: "short" })
+          : fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }),
+      total: Math.max(0, d?.total ?? 0),
+      n: d?.n ?? 0,
+      formas: d?.formas ?? {},
+    };
+  });
+
+  const W = 640;
+  const H = 220;
+  const PISO = H - 8;
+  const max = Math.max(1, ...puntos.map((p) => p.total)) * 1.12;
+  const paso = puntos.length > 1 ? W / (puntos.length - 1) : W;
+  const coords: [number, number][] = puntos.map((p, i) => [
+    puntos.length > 1 ? i * paso : W / 2,
+    PISO - (p.total / max) * (PISO - 12),
+  ]);
+  const linea = curva(coords, PISO);
+  const area = coords.length > 1 ? `${linea} L${coords[coords.length - 1][0]},${H} L${coords[0][0]},${H} Z` : "";
+  const pHover = hover !== null ? puntos[hover] : null;
+  const saltoEtiqueta = Math.max(1, Math.ceil(puntos.length / 10));
+
+  // Lo que necesita atención: cheques vencidos o que vencen en 7 días, y lo que se debe a proveedores.
+  const chequesUrgentes = [...cheques]
+    .filter((c) => diasHasta(c.fechaVencimiento) <= 7)
+    .sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento));
+  const totalCheques = cheques.reduce((s, c) => s + c.importe, 0);
+  const totalDeuda = deudas.reduce((s, d) => s + d.total, 0);
+  const pendientes = chequesUrgentes.length + deudas.length;
+  const chequesVisibles = chequesUrgentes.slice(0, 4);
+  const deudasVisibles = deudas.slice(0, Math.max(1, 5 - chequesVisibles.length));
+
   const fCorta = (f: string) => f.split("-").reverse().join("/");
   const rotulo = d0 === d1 ? fCorta(d0) : `${fCorta(d0)} al ${fCorta(d1)}`;
-  const dHover = hover !== null ? dias[hover] : null;
-
-  const chequesOrdenados = [...cheques].sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento));
-  const chequesProximos = chequesOrdenados.slice(0, 5);
-  const totalCheques = cheques.reduce((s, c) => s + c.importe, 0);
+  const hora = ahora?.getHours() ?? 9;
+  const saludo = hora < 13 ? "Buen día" : hora < 20 ? "Buenas tardes" : "Buenas noches";
+  const primerNombre = nombre.split(" ")[0];
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <span className="text-xs font-semibold text-ink-soft">Ver fechas</span>
+    <div className="flex flex-col gap-6">
+      <section className="dash-enter flex flex-wrap items-end justify-between gap-5" style={{ ["--i" as string]: 0 }}>
+        <div>
+          <p className="mb-2 min-h-[22px] text-[15px] text-ink-soft first-letter:uppercase">
+            {ahora?.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
+          </p>
+          <h2 className="titulo-display text-[34px] font-semibold leading-[1.06] text-ink sm:text-[46px]">
+            <span className="block">
+              {saludo}
+              {primerNombre ? `, ${primerNombre}` : ""}.
+            </span>
+            <span className="block text-ink-soft">
+              {filtro
+                ? `${d0 === d1 ? `El ${rotulo}` : `Del ${rotulo}`}: ${corto(principal.total)} en ${principal.n} ventas.`
+                : principal.n === 0
+                  ? "Todavía no hay ventas hoy."
+                  : `Hoy llevás ${corto(principal.total)} en ${principal.n} ${principal.n === 1 ? "venta" : "ventas"}.`}
+            </span>
+          </h2>
+        </div>
+        <Link
+          href="/ventas"
+          className="dash-press inline-flex min-h-[52px] items-center gap-3 rounded-full bg-ink px-7 text-[15px] font-medium text-[#F2EEE4]"
+        >
+          Nueva venta
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </Link>
+      </section>
+
+      <div className="dash-enter flex flex-wrap items-center gap-2.5" style={{ ["--i" as string]: 1 }}>
+        <span className="text-sm font-medium text-ink-soft">Ver otras fechas</span>
         <FechaInput value={desde} onChange={setDesde} className={CAMPO} />
-        <span className="text-xs text-ink-faint">a</span>
+        <span className="text-sm text-ink-faint">a</span>
         <FechaInput value={hasta} onChange={setHasta} className={CAMPO} />
-        {filtro ? (
+        {filtro && (
           <button
             type="button"
             onClick={() => {
               setDesde("");
               setHasta("");
             }}
-            className="dash-press rounded-full border border-border px-3 py-1 text-xs font-medium text-ink-soft hover:bg-bg"
+            className="dash-press min-h-[40px] rounded-full bg-ink px-5 text-sm font-medium text-[#F2EEE4]"
           >
             Volver a hoy
           </button>
-        ) : (
-          <span className="text-xs text-ink-faint">Sin fechas se muestra el día de hoy.</span>
         )}
-        {cargando && <span className="text-xs text-ink-faint">Buscando…</span>}
+        {cargando && <span className="text-sm text-ink-faint">Buscando…</span>}
       </div>
 
-      {filtro ? (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-          <Kpi
-            i={0}
-            titulo={d0 === d1 ? "Ventas del día" : "Ventas del período"}
-            valor={money(totalesRango.total)}
-            detalle={`${totalesRango.n} comprobante${totalesRango.n === 1 ? "" : "s"} · ${rotulo}`}
-            color={COBRE}
-          />
-          <Kpi i={1} titulo="Efectivo" valor={money(totalesRango.efectivo)} detalle={`Pagado en efectivo · ${rotulo}`} color={VERDE} />
-          <Kpi
-            i={2}
-            titulo="Facturado"
-            valor={money(totalesRango.facturado)}
-            detalle={`${totalesRango.nFact} factura${totalesRango.nFact === 1 ? "" : "s"} A, B o C · ${rotulo}`}
-            color="#4a78a8"
-          />
-        </div>
-      ) : (
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-        <Kpi
-          i={0}
-          titulo="Ventas de hoy"
-          valor={money(totalHoy)}
-          detalle={`${dHoy?.n ?? 0} comprobante${(dHoy?.n ?? 0) === 1 ? "" : "s"}`}
-          variacion={variacion}
-          color={COBRE}
-          spark={spark}
-        />
-        <Kpi
-          i={1}
-          titulo="Efectivo de hoy"
-          valor={money(dHoy?.formas.efectivo ?? 0)}
-          detalle="Ventas pagadas en efectivo (incluye remitos)"
-          color={VERDE}
-        />
+      <section aria-label="Resumen" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
           i={2}
-          titulo="Facturado hoy"
-          valor={money(dHoy?.facturado ?? 0)}
-          detalle={`${dHoy?.nFact ?? 0} factura${(dHoy?.nFact ?? 0) === 1 ? "" : "s"} A, B o C`}
-          color="#4a78a8"
+          titulo={filtro ? (d0 === d1 ? "Vendido ese día" : "Vendido en el período") : "Vendido hoy"}
+          valor={money(principal.total)}
+          detalle={`${principal.n} comprobante${principal.n === 1 ? "" : "s"}`}
+          variacion={variacion}
+          icono={<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />}
         />
-      </div>
-      )}
+        <Kpi
+          i={3}
+          titulo="Cobrado en efectivo"
+          valor={money(principal.formas.efectivo ?? 0)}
+          detalle="Incluye remitos"
+          circulo="#1E5B45"
+          claro
+          icono={
+            <>
+              <rect x="3" y="7" width="18" height="10" rx="2" />
+              <circle cx="12" cy="12" r="2.5" />
+            </>
+          }
+        />
+        <Kpi
+          i={4}
+          titulo="Facturado"
+          valor={money(principal.facturado)}
+          detalle={`${principal.nFact} factura${principal.nFact === 1 ? "" : "s"} A, B o C`}
+          circulo="#E8B931"
+          icono={<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" />}
+        />
+        <Kpi
+          i={5}
+          titulo="Ticket promedio"
+          valor={money(principal.n ? principal.total / principal.n : 0)}
+          detalle="Por comprobante"
+          icono={<path d="M4 19V9M10 19V5M16 19v-7M22 19H2" />}
+        />
+      </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
-        <section className="dash-enter rounded-[var(--radius-app)] border border-border bg-surface p-4" style={{ ["--i" as string]: 3 }}>
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-[2fr_1fr]">
+        <div
+          className="dash-enter flex min-w-0 flex-col gap-4 rounded-[32px] border border-border bg-surface/70 p-6 sm:p-7"
+          style={{ ["--i" as string]: 6 }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 className="text-sm font-semibold text-ink">{porMes ? "Ventas por mes" : "Ventas por día"}</h2>
-              <p className="flex items-center gap-3 text-xs text-ink-faint">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: VERDE }} />
-                  Efectivo
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COBRE }} />
-                  Otros medios
-                </span>
+              <p className="text-[15px] text-ink-soft">{porMes ? "Ventas por mes" : "Ventas por día"}</p>
+              <p className="titulo-display mt-1 text-[38px] font-semibold leading-none text-ink sm:text-[44px]">{money(delGrafico.total)}</p>
+              <p className="mt-1.5 text-sm text-ink-soft">
+                {filtro ? (d0 === d1 ? `el ${rotulo}` : `del ${rotulo}`) : `en los últimos ${rango} días`} · {delGrafico.n} comprobantes
               </p>
             </div>
             {!filtro && (
-            <div className="flex gap-1">
-              {([7, 14, 30] as const).map((r) => (
-                <button
-                  key={r}
-                  onClick={() => setRango(r)}
-                  className={`dash-press rounded-full border px-3 py-1 text-xs font-medium ${
-                    rango === r ? "border-copper bg-copper text-white" : "border-border text-ink-soft hover:bg-bg"
-                  }`}
-                >
-                  {r} días
-                </button>
-              ))}
-            </div>
+              <div className="flex gap-1 rounded-full bg-ink/[0.06] p-1">
+                {([7, 14, 30] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setRango(r)}
+                    className={`dash-press min-h-[40px] rounded-full px-4 text-sm font-medium ${
+                      rango === r ? "bg-ink text-[#F2EEE4]" : "text-ink hover:bg-ink/[0.06]"
+                    }`}
+                  >
+                    {r} días
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
-          <div className="relative h-52 pl-12">
-            {[0, 50, 100].map((p) => (
-              <div key={p} className="pointer-events-none absolute left-0 right-0" style={{ bottom: `calc(${p}% * 0.88 + 22px)` }}>
-                <span className="absolute -top-2 left-0 w-10 text-right text-[10px] text-ink-faint">{corto((maxDia * p) / 100)}</span>
-                <div className="ml-12 border-t border-dashed border-border" />
-              </div>
-            ))}
-            <div key={claves.join()} className="dash-bars relative flex h-full items-end gap-1 pb-[22px]">
-              {dias.map((d, i) => (
-                <div
-                  key={d.key}
-                  className="relative flex h-full flex-1 flex-col items-center justify-end"
+          <div className="relative" onMouseLeave={() => setHover(null)}>
+            <svg
+              key={claves.join()}
+              viewBox={`0 0 ${W} ${H}`}
+              className="dash-fade block h-auto w-full overflow-visible"
+              role="img"
+              aria-label="Gráfico de ventas"
+            >
+              <defs>
+                <linearGradient id="relleno-ventas" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#C93A25" stopOpacity="0.22" />
+                  <stop offset="1" stopColor="#C93A25" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {[0.33, 0.66, 1].map((p) => {
+                const y = PISO - (p * (PISO - 12)) / 1.12;
+                return <line key={p} x1={0} x2={W} y1={y} y2={y} stroke="rgba(22,22,15,0.07)" strokeDasharray="3 5" />;
+              })}
+              {area && <path d={area} fill="url(#relleno-ventas)" />}
+              <path d={linea} fill="none" stroke="#C93A25" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+              {hover !== null && coords[hover] && (
+                <g>
+                  <line x1={coords[hover][0]} x2={coords[hover][0]} y1={0} y2={H} stroke="rgba(22,22,15,0.18)" />
+                  <circle cx={coords[hover][0]} cy={coords[hover][1]} r={5.5} fill="#FBF9F4" stroke="#C93A25" strokeWidth={2.5} />
+                </g>
+              )}
+              {puntos.map((p, i) => (
+                <rect
+                  key={p.key}
+                  x={(puntos.length > 1 ? i * paso : W / 2) - paso / 2}
+                  y={0}
+                  width={paso}
+                  height={H}
+                  fill="transparent"
                   onMouseEnter={() => setHover(i)}
-                  onMouseLeave={() => setHover(null)}
-                >
-                  <div
-                    className="dash-bar flex w-full max-w-[34px] flex-col-reverse overflow-hidden rounded-t"
-                    style={{ height: `${(d.suma / maxDia) * 88}%`, ["--i" as string]: i }}
-                  >
-                    <div style={{ height: d.suma ? `${(d.efectivo / d.suma) * 100}%` : 0, background: VERDE }} />
-                    <div style={{ height: d.suma ? `${(d.otros / d.suma) * 100}%` : 0, background: COBRE }} />
-                  </div>
-                  <span className="absolute top-full mt-1 text-[10px] capitalize text-ink-faint">{i % Math.max(1, Math.ceil(dias.length / 16)) === 0 ? d.label : ""}</span>
-                </div>
+                />
               ))}
-            </div>
-            {dHover && (
-              <div className="dash-tip pointer-events-none absolute right-2 top-0 z-10 w-52 rounded-lg border border-border bg-surface p-2.5 text-xs shadow-lg">
-                <p className="mb-1 font-semibold capitalize text-ink">
+            </svg>
+            {pHover && (
+              <div className="dash-tip pointer-events-none absolute right-0 top-0 z-10 w-56 rounded-[18px] bg-ink p-3.5 text-xs text-[#F4F1E8] shadow-lg">
+                <p className="mb-1.5 font-semibold capitalize">
                   {porMes
-                    ? new Date(dHover.key + "-01T12:00:00").toLocaleDateString("es-AR", { month: "long", year: "numeric" })
-                    : new Date(dHover.key + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
+                    ? pHover.fecha.toLocaleDateString("es-AR", { month: "long", year: "numeric" })
+                    : pHover.fecha.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
                 </p>
-                {FORMAS.filter((f) => dHover.formas[f.id]).map((f) => (
-                  <p key={f.id} className="flex items-center justify-between gap-2 text-ink-soft">
-                    <span>{f.label}</span>
-                    <span className="font-mono">{money(dHover.formas[f.id])}</span>
+                {FORMAS.filter((f) => pHover.formas[f.id]).map((f) => (
+                  <p key={f.id} className="flex items-center justify-between gap-2 text-[#C9C5B8]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full" style={{ background: f.bg === "#FBF9F4" ? "#C9C5B8" : f.bg }} />
+                      {f.label}
+                    </span>
+                    <span className="font-mono">{money(pHover.formas[f.id])}</span>
                   </p>
                 ))}
-                {dHover.n === 0 && <p className="text-ink-faint">Sin ventas.</p>}
-                <p className="mt-1 flex justify-between border-t border-border pt-1 font-semibold text-ink">
-                  <span>{dHover.n} comp.</span>
-                  <span className="font-mono">{money(dHover.total)}</span>
+                {pHover.n === 0 && <p className="text-[#C9C5B8]">Sin ventas.</p>}
+                <p className="mt-1.5 flex justify-between border-t border-white/15 pt-1.5 font-semibold">
+                  <span>{pHover.n} comp.</span>
+                  <span className="font-mono">{money(pHover.total)}</span>
                 </p>
               </div>
             )}
           </div>
-        </section>
-
-        <section className="dash-enter rounded-[var(--radius-app)] border border-border bg-surface p-4" style={{ ["--i" as string]: 4 }}>
-          <div className="mb-3 flex items-start justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Cheques por cobrar</h2>
-              <p className="text-xs text-ink-faint">
-                {cheques.length} pendiente{cheques.length === 1 ? "" : "s"}
-              </p>
-            </div>
-            <span className="font-mono text-sm font-bold text-ink">{corto(totalCheques)}</span>
+          <div className="flex justify-between text-xs capitalize text-ink-soft">
+            {puntos.map((p, i) => (
+              <span key={p.key} className={i % saltoEtiqueta === 0 || i === puntos.length - 1 ? "" : "hidden"}>
+                {p.label}
+              </span>
+            ))}
           </div>
-          {chequesProximos.length === 0 ? (
-            <p className="text-sm text-ink-faint">No hay cheques pendientes.</p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {chequesProximos.map((c) => {
-                const dias = diasHasta(c.fechaVencimiento);
-                const texto = dias < 0 ? `Vencido hace ${-dias} d` : dias === 0 ? "Vence hoy" : dias === 1 ? "Mañana" : `En ${dias} días`;
-                const clase = dias < 0 ? "bg-danger-soft text-danger" : dias <= 3 ? "bg-warning-soft text-warning" : "bg-bg text-ink-soft";
-                return (
-                  <Link key={c.id} href="/cheques" className="dash-press flex items-center justify-between rounded-lg border border-border px-2.5 py-1.5 text-xs hover:bg-bg">
-                    <span className="min-w-0">
-                      <span className="block truncate text-ink">{c.titular}</span>
-                      <span className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${clase}`}>{texto}</span>
-                    </span>
-                    <span className="font-mono font-semibold text-ink">{money(c.importe)}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-          <Link href="/cheques" className="mt-3 block text-xs font-semibold text-copper hover:underline">
-            Ver todos los cheques →
-          </Link>
-        </section>
-      </div>
+        </div>
+
+        <div
+          className="dash-enter flex min-w-0 flex-col gap-1 rounded-[32px] bg-ink p-6 text-[#F4F1E8] sm:p-7"
+          style={{ ["--i" as string]: 7 }}
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="titulo-display text-[26px] font-semibold">Te toca a vos</h2>
+            <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-accent px-2.5 text-sm font-semibold text-ink">
+              {pendientes}
+            </span>
+          </div>
+          <p className="mb-2 text-sm text-[#C9C5B8]">Cheques por vencer y lo que se debe a proveedores.</p>
+
+          {pendientes === 0 && <p className="border-t border-white/15 py-4 text-sm text-[#C9C5B8]">Todo al día.</p>}
+
+          {chequesVisibles.map((c) => {
+            const dias = diasHasta(c.fechaVencimiento);
+            const texto =
+              dias < 0 ? `venció hace ${-dias} d` : dias === 0 ? "vence hoy" : dias === 1 ? "vence mañana" : `vence en ${dias} días`;
+            return (
+              <Link key={c.id} href="/cheques" className="dash-press flex items-center gap-3 border-t border-white/15 py-3.5">
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${dias < 0 ? "bg-danger text-white" : "bg-[#F4F1E8] text-ink"}`}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="6" width="18" height="12" rx="2" />
+                    <path d="M7 14h5" />
+                  </svg>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium">Cheque de {c.titular}</span>
+                  <span className={`block text-[13px] ${dias < 0 ? "text-[#F7B8AC]" : "text-[#C9C5B8]"}`}>{texto}</span>
+                </span>
+                <span className="titulo-display shrink-0 text-[17px] font-semibold">{corto(c.importe)}</span>
+              </Link>
+            );
+          })}
+
+          {deudasVisibles.map((d) => (
+            <Link key={d.proveedor} href="/proveedores" className="dash-press flex items-center gap-3 border-t border-white/15 py-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 9l9-5 9 5v10H3zM9 19v-6h6v6" />
+                </svg>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-medium">{d.proveedor}</span>
+                <span className="block text-[13px] text-[#C9C5B8]">
+                  {d.facturas} factura{d.facturas === 1 ? "" : "s"} sin pagar · desde {fCorta(d.masAntigua)}
+                </span>
+              </span>
+              <span className="titulo-display shrink-0 text-[17px] font-semibold">{corto(d.total)}</span>
+            </Link>
+          ))}
+
+          <div className="mt-auto grid grid-cols-2 gap-2 border-t border-white/15 pt-4 text-[13px] text-[#C9C5B8]">
+            <Link href="/cheques" className="hover:text-white">
+              Cheques en cartera
+              <span className="titulo-display block text-[20px] font-semibold text-[#F4F1E8]">{corto(totalCheques)}</span>
+            </Link>
+            <Link href="/proveedores" className="hover:text-white">
+              Deuda a proveedores
+              <span className="titulo-display block text-[20px] font-semibold text-[#F4F1E8]">{corto(totalDeuda)}</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <div className="dash-enter" style={{ ["--i" as string]: 8 }}>
+          <h2 className="titulo-display text-[28px] font-semibold text-ink">Cómo te pagaron</h2>
+          <p className="mt-1 text-[15px] text-ink-soft">
+            {filtro ? (d0 === d1 ? `El ${rotulo}` : `Del ${rotulo}`) : `Últimos ${rango} días`}, según la forma de cobro.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {FORMAS.map((f, i) => {
+            const monto = delGrafico.formas[f.id] ?? 0;
+            const cant = delGrafico.cantFormas[f.id] ?? 0;
+            const pct = totalFormas ? Math.round((monto / totalFormas) * 100) : 0;
+            return (
+              <div
+                key={f.id}
+                className="dash-enter dash-card flex min-h-[190px] flex-col justify-between gap-4 rounded-[28px] p-5"
+                style={{
+                  background: f.bg,
+                  color: f.fg,
+                  border: f.bg === "#FBF9F4" ? "1px solid var(--border)" : undefined,
+                  ["--i" as string]: 9 + i,
+                }}
+              >
+                <div>
+                  <p className="text-[13px]" style={{ color: f.sub }}>
+                    {cant} {cant === 1 ? "venta" : "ventas"}
+                  </p>
+                  <p className="titulo-display mt-2 text-[21px] font-semibold leading-tight">{f.label}</p>
+                </div>
+                <div>
+                  <p className="titulo-display text-[28px] font-semibold leading-none">{corto(monto)}</p>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(127,127,127,0.25)" }}>
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: f.fg }} />
+                  </div>
+                  <p className="mt-1.5 text-[13px]" style={{ color: f.sub }}>
+                    {pct}% del total
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
@@ -395,47 +569,43 @@ function Kpi({
   valor,
   detalle,
   variacion,
-  color,
-  spark,
+  icono,
+  circulo,
+  claro,
 }: {
   i: number;
   titulo: string;
   valor: string;
   detalle?: string;
   variacion?: number | null;
-  color: string;
-  spark?: number[];
+  icono: React.ReactNode;
+  circulo?: string;
+  claro?: boolean;
 }) {
-  const max = Math.max(1, ...(spark ?? [1]));
   return (
     <div
-      className="dash-enter dash-card relative overflow-hidden rounded-[var(--radius-app)] border border-border bg-surface p-4"
+      className="dash-enter dash-card flex items-center gap-4 rounded-[28px] border border-border bg-surface/70 px-5 py-5"
       style={{ ["--i" as string]: i }}
     >
-      <span className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">{titulo}</p>
-      <div className="mt-1.5 flex items-end justify-between gap-2">
-        <p className="font-mono text-2xl font-bold text-ink">{valor}</p>
-        {spark && (
-          <svg viewBox="0 0 70 26" className="h-7 w-[70px] shrink-0" aria-hidden>
-            <polyline
-              fill="none"
-              stroke={color}
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              points={spark.map((v, k) => `${(k / (spark.length - 1)) * 68 + 1},${24 - (v / max) * 22}`).join(" ")}
-            />
-          </svg>
-        )}
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
-        {detalle && <span>{detalle}</span>}
-        {variacion !== undefined && variacion !== null && (
-          <span className={`font-semibold ${variacion >= 0 ? "text-success" : "text-danger"}`}>
-            {variacion >= 0 ? "▲" : "▼"} {Math.abs(variacion).toFixed(0)}% vs. ayer
-          </span>
-        )}
+      <span
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
+        style={{ background: circulo ?? "rgba(22,22,15,0.07)", color: claro ? "#F4F1E8" : "#16160F" }}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {icono}
+        </svg>
+      </span>
+      <div className="min-w-0">
+        <p className="titulo-display truncate text-[27px] font-semibold leading-none text-ink">{valor}</p>
+        <p className="mt-1.5 text-sm text-ink-soft">{titulo}</p>
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
+          {detalle && <span>{detalle}</span>}
+          {variacion !== undefined && variacion !== null && (
+            <span className={`font-semibold ${variacion >= 0 ? "text-success" : "text-danger"}`}>
+              {variacion >= 0 ? "▲" : "▼"} {Math.abs(variacion).toFixed(0)}% vs. ayer
+            </span>
+          )}
+        </p>
       </div>
     </div>
   );
