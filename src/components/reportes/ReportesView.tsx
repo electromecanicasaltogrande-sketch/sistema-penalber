@@ -4,6 +4,8 @@ import FechaInput from "@/components/ui/FechaInput";
 import { useMemo, useState } from "react";
 import { money } from "@/lib/format";
 import type { VentaRow } from "@/lib/ventas/historial";
+import ComprasVsVentas, { agruparPorMes } from "./ComprasVsVentas";
+import MasVendidos from "./MasVendidos";
 
 interface FacturaCompraLite {
   id: string;
@@ -94,6 +96,7 @@ export default function ReportesView({
   }, [reparacionesFiltradas, presTallerFiltrados]);
 
   const diferencia = ventasReporte.totalReal - comprasReporte.total;
+  const porMes = useMemo(() => agruparPorMes(ventas, facturasCompra), [ventas, facturasCompra]);
 
   return (
     <div>
@@ -136,11 +139,12 @@ export default function ReportesView({
         </Seccion>
       </div>
 
-      <div className="mt-4 rounded-[var(--radius-app)] border border-dashed border-border bg-surface p-4">
-        <p className="text-sm font-semibold text-ink">Más reportes</p>
-        <p className="mt-1 text-xs text-ink-faint">
-          Rentabilidad, comparativo mensual, ventas por rubro y por vendedor — pendientes de diseño.
-        </p>
+      <div className="mt-4">
+        <ComprasVsVentas datos={porMes} />
+      </div>
+
+      <div className="mt-4">
+        <MasVendidos desde={desde} hasta={hasta} />
       </div>
     </div>
   );

@@ -12,7 +12,9 @@ import {
   type FacturaCompraRow,
   type Proveedor,
 } from "@/lib/proveedores/types";
-import RecepcionModal from "./RecepcionModal";
+import RecepcionModal, { type ItemRecepcion } from "./RecepcionModal";
+import LeerFacturaFoto from "./LeerFacturaFoto";
+import type { FacturaLeidaIA } from "@/app/api/ia/leer-factura/route";
 
 const FIELD =
   "w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink outline-none focus:border-copper focus:ring-1 focus:ring-copper";
@@ -48,7 +50,49 @@ export default function FacturasCompraTab({
   const [otros, setOtros] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [recepcion, setRecepcion] = useState<{ facturaId: string } | null>(null);
+  const [recepcion, setRecepcion] = useState<{ facturaId: string; iniciales?: ItemRecepcion[] } | null>(null);
+  const [itemsLeidos, setItemsLeidos] = useState<ItemRecepcion[]>([]);
+  const [avisoIA, setAvisoIA] = useState<{ texto: string; alerta: boolean } | null>(null);
+  const [proveedorSugerido, setProveedorSugerido] = useState<{ razonSocial: string; cuit: string } | null>(null);
+
+  function aplicarLectura(f: FacturaLeidaIA) {
+    setError("");
+    if (f.tipo_comprobante !== "Otro") setTipoComprobante(f.tipo_comprobante);
+    setPuntoVenta(f.punto_venta);
+    setNumero(f.numero);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(f.fecha)) setFechaFactura(f.fecha);
+    setNeto(f.neto ? String(f.neto) : "");
+    setIva(f.iva ? String(f.iva) : "");
+    setOtros(f.otros_impuestos ? String(f.otros_impuestos) : "");
+    const idxEmpresa = EMPRESAS.findIndex((e) => e.cuit === f.receptor_cuit.replace(/\D/g, ""));
+    if (idxEmpresa >= 0) setEmpresaIdx(idxEmpresa);
+
+    const cuit = f.proveedor_cuit.replace(/\D/g, "");
+    const nombre = f.proveedor_razon_social.trim().toLowerCase();
+    const encontrado =
+      (cuit.length === 11 ? proveedores.find((p) => p.cuit.replace(/\D/g, "") === cuit) : undefined) ??
+      (nombre ? proveedores.find((p) => p.razonSocial.trim().toLowerCase() === nombre) : undefined);
+    if (encontrado) {
+      setProveedorId(encontrado.id);
+      setProveedorSugerido(null);
+    } else {
+      setProveedorId("");
+      setProveedorSugerido({ razonSocial: f.proveedor_razon_social, cuit });
+    }
+
+    setItemsLeidos(
+      f.items.map((it) => ({ codigo: it.codigo.trim(), cantidad: it.cantidad || 1, descripcion: it.descripcion, marca: it.marca })),
+    );
+
+    const suma = (f.neto || 0) + (f.iva || 0) + (f.otros_impuestos || 0);
+    const noCierra = f.total > 0 && Math.abs(suma - f.total) > 1;
+    const partes = ["Datos leídos de la foto: revisalos antes de guardar."];
+    if (!encontrado) partes.push(`El proveedor "${f.proveedor_razon_social}" no está cargado.`);
+    if (noCierra) partes.push(`Ojo: neto + IVA + otros da ${money(suma)} y el total impreso es ${money(f.total)}.`);
+    if (f.observaciones) partes.push(f.observaciones);
+    if (f.items.length) partes.push(`Se leyeron ${f.items.length} renglones de artículos; los vas a confirmar después de guardar.`);
+    setAvisoIA({ texto: partes.join(" "), alerta: !encontrado || noCierra || !!f.observaciones });
+  }
 
   const refs = {
     pv: useRef<HTMLInputElement>(null),
@@ -117,7 +161,9 @@ export default function FacturasCompraTab({
     setNeto("");
     setIva("");
     setOtros("");
-    setRecepcion({ facturaId: nueva.id });
+    setRecepcion({ facturaId: nueva.id, iniciales: itemsLeidos.length ? itemsLeidos : undefined });
+    setItemsLeidos([]);
+    setAvisoIA(null);
   }
 
   const proveedorSuggestions = useMemo(() => {
@@ -208,6 +254,17 @@ export default function FacturasCompraTab({
         <p className="mb-3 text-sm font-semibold text-ink">Nueva factura de compra</p>
 
         <div className="flex flex-col gap-3">
+          <LeerFacturaFoto onLeida={aplicarLectura} />
+          {avisoIA && (
+            <p
+              className={`rounded-lg px-3 py-2 text-xs ${
+                avisoIA.alerta ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
+              }`}
+            >
+              {avisoIA.texto}
+            </p>
+          )}
+
           <div className="flex flex-col gap-1">
             <label className={LABEL}>Proveedor</label>
             {proveedorSeleccionado ? (
@@ -248,7 +305,9 @@ export default function FacturasCompraTab({
                   onClick={() => setShowNuevoProveedor(true)}
                   className="mt-1.5 text-xs font-semibold text-copper hover:underline"
                 >
-                  + Nuevo proveedor
+                  {proveedorSugerido
+                    ? `+ Crear "${proveedorSugerido.razonSocial}"${proveedorSugerido.cuit ? ` (${proveedorSugerido.cuit})` : ""}`
+                    : "+ Nuevo proveedor"}
                 </button>
               </div>
             )}
@@ -390,31 +449,39 @@ export default function FacturasCompraTab({
 
       {showNuevoProveedor && (
         <NuevoProveedorModal
+          inicial={proveedorSugerido ?? undefined}
           onClose={() => setShowNuevoProveedor(false)}
           onSaved={(p) => {
             onProveedorCreado(p);
             setProveedorId(p.id);
+            setProveedorSugerido(null);
             setShowNuevoProveedor(false);
           }}
         />
       )}
 
       {recepcion && (
-        <RecepcionModal facturaId={recepcion.facturaId} onClose={() => setRecepcion(null)} />
+        <RecepcionModal
+          facturaId={recepcion.facturaId}
+          iniciales={recepcion.iniciales}
+          onClose={() => setRecepcion(null)}
+        />
       )}
     </div>
   );
 }
 
 function NuevoProveedorModal({
+  inicial,
   onClose,
   onSaved,
 }: {
+  inicial?: { razonSocial: string; cuit: string };
   onClose: () => void;
   onSaved: (p: Proveedor) => void;
 }) {
-  const [razonSocial, setRazonSocial] = useState("");
-  const [cuit, setCuit] = useState("");
+  const [razonSocial, setRazonSocial] = useState(inicial?.razonSocial ?? "");
+  const [cuit, setCuit] = useState(inicial?.cuit ?? "");
   const [telefono, setTelefono] = useState("");
   const [direccion, setDireccion] = useState("");
   const [email, setEmail] = useState("");

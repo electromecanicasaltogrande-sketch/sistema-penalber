@@ -5,13 +5,22 @@ import type { VentaRow } from "@/lib/ventas/historial";
 import { traerTodo } from "@/lib/supabase/traerTodo";
 import ReportesView from "@/components/reportes/ReportesView";
 
+interface FacturaCompraLite {
+  id: string;
+  tipo_comprobante: string;
+  neto: number;
+  iva: number;
+  otros_impuestos: number;
+  fecha_factura: string;
+}
+
 export default async function ReportesPage() {
   const supabase = await createClient();
 
   const [
     { user, perfil },
     ventasData,
-    { data: facturasData },
+    facturasData,
     { data: reparacionesData },
     { data: presTallerData },
   ] = await Promise.all([
@@ -25,7 +34,15 @@ export default async function ReportesPage() {
         .order("id")
         .range(d, h) as unknown as PromiseLike<{ data: VentaRow[] | null }>,
     ),
-    supabase.from("facturas_compra").select("id, tipo_comprobante, neto, iva, otros_impuestos, fecha_factura").order("fecha_factura", { ascending: false }).limit(1000),
+    traerTodo<FacturaCompraLite>((d, h) =>
+      supabase
+        .from("facturas_compra")
+        .select("id, tipo_comprobante, neto, iva, otros_impuestos, fecha_factura")
+        .gte("fecha_factura", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10))
+        .order("fecha_factura", { ascending: false })
+        .order("id")
+        .range(d, h) as unknown as PromiseLike<{ data: FacturaCompraLite[] | null }>,
+    ),
     supabase.from("reparaciones").select("id, total, entregada, creado_en").order("creado_en", { ascending: false }).limit(1000),
     supabase.from("presupuestos_taller").select("id, estado, cobro_no_hizo, creado_en").order("creado_en", { ascending: false }).limit(1000),
   ]);
@@ -36,7 +53,7 @@ export default async function ReportesPage() {
   return (
     <ReportesView
       ventas={ventasData}
-      facturasCompra={facturasData ?? []}
+      facturasCompra={facturasData}
       reparaciones={reparacionesData ?? []}
       presupuestosTaller={presTallerData ?? []}
     />
