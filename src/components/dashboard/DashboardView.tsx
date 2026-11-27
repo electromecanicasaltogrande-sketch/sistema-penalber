@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { money } from "@/lib/format";
 import { diasHasta, type Cheque } from "@/lib/cheques/types";
+import { createClient } from "@/lib/supabase/client";
+import { traerTodo } from "@/lib/supabase/traerTodo";
+import FechaInput from "@/components/ui/FechaInput";
 
 export interface VentaDash {
   creado_en: string;
@@ -21,6 +24,9 @@ const FORMAS = [
   { id: "cheque", label: "Cheque / eCheq" },
   { id: "cta_cte", label: "Cuenta corriente" },
 ] as const;
+
+const CAMPO =
+  "rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-copper focus:ring-1 focus:ring-copper";
 
 const VERDE = "#2f8f5b";
 const COBRE = "#be6a2e";
@@ -47,11 +53,53 @@ const neto = (v: VentaDash) => (v.doc_type.startsWith("nc_") ? -Number(v.total) 
 export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]; cheques: Cheque[] }) {
   const [rango, setRango] = useState<7 | 14 | 30>(14);
   const [hover, setHover] = useState<number | null>(null);
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [ventasRango, setVentasRango] = useState<VentaDash[] | null>(null);
+  const [cargando, setCargando] = useState(false);
+
+  // Con una sola fecha se ve ese día; con las dos, el rango.
+  const d0 = desde || hasta;
+  const d1 = hasta || desde;
+  const filtro = !!d0 && d1 >= d0;
+  const diasRango = filtro
+    ? Math.round((new Date(d1 + "T12:00:00").getTime() - new Date(d0 + "T12:00:00").getTime()) / 86400000) + 1
+    : 0;
+  const porMes = filtro && diasRango > 62;
+
+  useEffect(() => {
+    if (!filtro) {
+      setVentasRango(null);
+      return;
+    }
+    let cancelado = false;
+    setCargando(true);
+    const supabase = createClient();
+    traerTodo<VentaDash>((a, b) =>
+      supabase
+        .from("ventas")
+        .select("creado_en, total, doc_type, condicion_pago, cliente_nombre, empresa_cuit")
+        .gte("creado_en", `${d0}T00:00:00-03:00`)
+        .lte("creado_en", `${d1}T23:59:59.999-03:00`)
+        .order("creado_en")
+        .order("id")
+        .range(a, b) as unknown as PromiseLike<{ data: VentaDash[] | null }>,
+    ).then((filas) => {
+      if (cancelado) return;
+      setVentasRango(filas);
+      setCargando(false);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [filtro, d0, d1]);
+
+  const fuente = filtro ? (ventasRango ?? []) : ventas;
 
   const porDia = useMemo(() => {
     const m = new Map<string, { total: number; n: number; facturado: number; nFact: number; formas: Record<string, number> }>();
-    for (const v of ventas) {
-      const k = diaAr(v.creado_en);
+    for (const v of fuente) {
+      const k = porMes ? diaAr(v.creado_en).slice(0, 7) : diaAr(v.creado_en);
       const d = m.get(k) ?? { total: 0, n: 0, facturado: 0, nFact: 0, formas: {} };
       d.total += neto(v);
       d.n += 1;
@@ -64,7 +112,7 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
       m.set(k, d);
     }
     return m;
-  }, [ventas]);
+  }, [fuente, porMes]);
 
   const diasAtras = (n: number) => {
     const d = new Date();
@@ -83,17 +131,53 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
     [porDia],
   );
 
+  // Claves de las barras: últimos N días, o los días/meses del rango elegido.
+  const claves = useMemo(() => {
+    if (!filtro) return Array.from({ length: rango }, (_, i) => diasAtras(rango - 1 - i));
+    const out: string[] = [];
+    const ini = new Date(d0 + "T12:00:00");
+    const fin = new Date(d1 + "T12:00:00");
+    if (porMes) {
+      for (let d = new Date(ini.getFullYear(), ini.getMonth(), 1, 12); d <= fin; d.setMonth(d.getMonth() + 1)) {
+        out.push(d.toLocaleDateString("en-CA").slice(0, 7));
+      }
+    } else {
+      for (let d = new Date(ini); d <= fin; d.setDate(d.getDate() + 1)) out.push(d.toLocaleDateString("en-CA"));
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtro, d0, d1, porMes, rango]);
+
+  const totalesRango = useMemo(() => {
+    let total = 0;
+    let n = 0;
+    let efectivo = 0;
+    let facturado = 0;
+    let nFact = 0;
+    for (const d of porDia.values()) {
+      total += d.total;
+      n += d.n;
+      efectivo += d.formas.efectivo ?? 0;
+      facturado += d.facturado;
+      nFact += d.nFact;
+    }
+    return { total, n, efectivo, facturado, nFact };
+  }, [porDia]);
+
   const dias = useMemo(
     () =>
-      Array.from({ length: rango }, (_, i) => {
-        const key = diasAtras(rango - 1 - i);
+      claves.map((key) => {
         const d = porDia.get(key);
-        const fecha = new Date(key + "T12:00:00");
+        const fecha = new Date((porMes ? key + "-01" : key) + "T12:00:00");
         const efectivo = d?.formas.efectivo ?? 0;
         const otros = Object.entries(d?.formas ?? {}).reduce((s, [k, v]) => (k === "efectivo" ? s : s + v), 0);
         return {
           key,
-          label: rango <= 7 ? fecha.toLocaleDateString("es-AR", { weekday: "short" }) : fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }),
+          label: porMes
+            ? fecha.toLocaleDateString("es-AR", { month: "short", year: "2-digit" })
+            : claves.length <= 7
+              ? fecha.toLocaleDateString("es-AR", { weekday: "short" })
+              : fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }),
           efectivo,
           otros,
           suma: efectivo + otros,
@@ -102,11 +186,12 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
           formas: d?.formas ?? {},
         };
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [porDia, rango],
+    [porDia, claves, porMes],
   );
 
   const maxDia = Math.max(1, ...dias.map((d) => d.suma));
+  const fCorta = (f: string) => f.split("-").reverse().join("/");
+  const rotulo = d0 === d1 ? fCorta(d0) : `${fCorta(d0)} al ${fCorta(d1)}`;
   const dHover = hover !== null ? dias[hover] : null;
 
   const chequesOrdenados = [...cheques].sort((a, b) => a.fechaVencimiento.localeCompare(b.fechaVencimiento));
@@ -115,6 +200,47 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="text-xs font-semibold text-ink-soft">Ver fechas</span>
+        <FechaInput value={desde} onChange={setDesde} className={CAMPO} />
+        <span className="text-xs text-ink-faint">a</span>
+        <FechaInput value={hasta} onChange={setHasta} className={CAMPO} />
+        {filtro ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDesde("");
+              setHasta("");
+            }}
+            className="dash-press rounded-full border border-border px-3 py-1 text-xs font-medium text-ink-soft hover:bg-bg"
+          >
+            Volver a hoy
+          </button>
+        ) : (
+          <span className="text-xs text-ink-faint">Sin fechas se muestra el día de hoy.</span>
+        )}
+        {cargando && <span className="text-xs text-ink-faint">Buscando…</span>}
+      </div>
+
+      {filtro ? (
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+          <Kpi
+            i={0}
+            titulo={d0 === d1 ? "Ventas del día" : "Ventas del período"}
+            valor={money(totalesRango.total)}
+            detalle={`${totalesRango.n} comprobante${totalesRango.n === 1 ? "" : "s"} · ${rotulo}`}
+            color={COBRE}
+          />
+          <Kpi i={1} titulo="Efectivo" valor={money(totalesRango.efectivo)} detalle={`Pagado en efectivo · ${rotulo}`} color={VERDE} />
+          <Kpi
+            i={2}
+            titulo="Facturado"
+            valor={money(totalesRango.facturado)}
+            detalle={`${totalesRango.nFact} factura${totalesRango.nFact === 1 ? "" : "s"} A, B o C · ${rotulo}`}
+            color="#4a78a8"
+          />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         <Kpi
           i={0}
@@ -140,12 +266,13 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
           color="#4a78a8"
         />
       </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
         <section className="dash-enter rounded-[var(--radius-app)] border border-border bg-surface p-4" style={{ ["--i" as string]: 3 }}>
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-ink">Ventas por día</h2>
+              <h2 className="text-sm font-semibold text-ink">{porMes ? "Ventas por mes" : "Ventas por día"}</h2>
               <p className="flex items-center gap-3 text-xs text-ink-faint">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-sm" style={{ background: VERDE }} />
@@ -157,6 +284,7 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
                 </span>
               </p>
             </div>
+            {!filtro && (
             <div className="flex gap-1">
               {([7, 14, 30] as const).map((r) => (
                 <button
@@ -170,6 +298,7 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
                 </button>
               ))}
             </div>
+            )}
           </div>
 
           <div className="relative h-52 pl-12">
@@ -179,7 +308,7 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
                 <div className="ml-12 border-t border-dashed border-border" />
               </div>
             ))}
-            <div key={rango} className="dash-bars relative flex h-full items-end gap-1 pb-[22px]">
+            <div key={claves.join()} className="dash-bars relative flex h-full items-end gap-1 pb-[22px]">
               {dias.map((d, i) => (
                 <div
                   key={d.key}
@@ -194,14 +323,16 @@ export default function DashboardView({ ventas, cheques }: { ventas: VentaDash[]
                     <div style={{ height: d.suma ? `${(d.efectivo / d.suma) * 100}%` : 0, background: VERDE }} />
                     <div style={{ height: d.suma ? `${(d.otros / d.suma) * 100}%` : 0, background: COBRE }} />
                   </div>
-                  <span className="absolute top-full mt-1 text-[10px] capitalize text-ink-faint">{rango === 30 && i % 2 === 1 ? "" : d.label}</span>
+                  <span className="absolute top-full mt-1 text-[10px] capitalize text-ink-faint">{i % Math.max(1, Math.ceil(dias.length / 16)) === 0 ? d.label : ""}</span>
                 </div>
               ))}
             </div>
             {dHover && (
               <div className="dash-tip pointer-events-none absolute right-2 top-0 z-10 w-52 rounded-lg border border-border bg-surface p-2.5 text-xs shadow-lg">
                 <p className="mb-1 font-semibold capitalize text-ink">
-                  {new Date(dHover.key + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
+                  {porMes
+                    ? new Date(dHover.key + "-01T12:00:00").toLocaleDateString("es-AR", { month: "long", year: "numeric" })
+                    : new Date(dHover.key + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}
                 </p>
                 {FORMAS.filter((f) => dHover.formas[f.id]).map((f) => (
                   <p key={f.id} className="flex items-center justify-between gap-2 text-ink-soft">

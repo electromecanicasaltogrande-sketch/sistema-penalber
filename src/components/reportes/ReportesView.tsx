@@ -1,10 +1,12 @@
 "use client";
 
 import FechaInput from "@/components/ui/FechaInput";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { traerTodo } from "@/lib/supabase/traerTodo";
 import { money } from "@/lib/format";
 import type { VentaRow } from "@/lib/ventas/historial";
-import ComprasVsVentas, { agruparPorMes } from "./ComprasVsVentas";
+import ComprasVsVentas, { agruparPeriodo } from "./ComprasVsVentas";
 import MasVendidos from "./MasVendidos";
 
 interface FacturaCompraLite {
@@ -31,13 +33,32 @@ interface PresupuestoTallerLite {
 const FIELD =
   "rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-copper focus:ring-1 focus:ring-copper";
 
+const iso = (d: Date) => d.toLocaleDateString("en-CA");
 function primerDiaMes() {
   const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  return iso(new Date(d.getFullYear(), d.getMonth(), 1));
 }
 function hoy() {
-  return new Date().toISOString().slice(0, 10);
+  return iso(new Date());
 }
+
+// Atajos de período: [etiqueta, desde, hasta].
+function atajos(): [string, string, string][] {
+  const h = new Date();
+  const y = h.getFullYear();
+  const m = h.getMonth();
+  return [
+    ["Hoy", hoy(), hoy()],
+    ["Este mes", iso(new Date(y, m, 1)), hoy()],
+    ["Mes pasado", iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))],
+    ["Últimos 3 meses", iso(new Date(y, m - 2, 1)), hoy()],
+    ["Últimos 12 meses", iso(new Date(y, m - 11, 1)), hoy()],
+    ["Este año", iso(new Date(y, 0, 1)), hoy()],
+  ];
+}
+
+// Lo que trae la página del servidor cubre ~400 días; antes de eso se consulta aparte.
+const DIAS_PRECARGADOS = 395;
 
 export default function ReportesView({
   ventas,
@@ -53,12 +74,58 @@ export default function ReportesView({
   const [desde, setDesde] = useState(primerDiaMes());
   const [hasta, setHasta] = useState(hoy());
 
-  const enRango = (fecha: string) => fecha.slice(0, 10) >= desde && fecha.slice(0, 10) <= hasta;
+  // Con una sola fecha cargada se muestra ese día.
+  const d0 = desde || hasta;
+  const d1 = hasta || desde;
+  const enRango = (fecha: string) => !!d0 && fecha.slice(0, 10) >= d0 && fecha.slice(0, 10) <= d1;
 
-  const ventasFiltradas = useMemo(() => ventas.filter((v) => enRango(v.creado_en)), [ventas, desde, hasta]);
-  const comprasFiltradas = useMemo(() => facturasCompra.filter((f) => enRango(f.fecha_factura)), [facturasCompra, desde, hasta]);
-  const reparacionesFiltradas = useMemo(() => reparaciones.filter((r) => enRango(r.creado_en)), [reparaciones, desde, hasta]);
-  const presTallerFiltrados = useMemo(() => presupuestosTaller.filter((p) => enRango(p.creado_en)), [presupuestosTaller, desde, hasta]);
+  const [anteriores, setAnteriores] = useState<{ ventas: VentaRow[]; compras: FacturaCompraLite[] } | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  useEffect(() => {
+    const limite = iso(new Date(Date.now() - DIAS_PRECARGADOS * 86400000));
+    if (!d0 || d0 >= limite) {
+      setAnteriores(null);
+      return;
+    }
+    let cancelado = false;
+    setBuscando(true);
+    const supabase = createClient();
+    Promise.all([
+      traerTodo<VentaRow>((a, b) =>
+        supabase
+          .from("ventas")
+          .select("id, numero, tipo, doc_type, empresa_cuit, cliente_nombre, dni, condicion_pago, subtotal, descuento, total, discrimina_iva, cae, cae_vencimiento, creado_en")
+          .gte("creado_en", `${d0}T00:00:00-03:00`)
+          .lte("creado_en", `${d1}T23:59:59.999-03:00`)
+          .order("id")
+          .range(a, b) as unknown as PromiseLike<{ data: VentaRow[] | null }>,
+      ),
+      traerTodo<FacturaCompraLite>((a, b) =>
+        supabase
+          .from("facturas_compra")
+          .select("id, tipo_comprobante, neto, iva, otros_impuestos, fecha_factura")
+          .gte("fecha_factura", d0)
+          .lte("fecha_factura", d1)
+          .order("id")
+          .range(a, b) as unknown as PromiseLike<{ data: FacturaCompraLite[] | null }>,
+      ),
+    ]).then(([v, c]) => {
+      if (cancelado) return;
+      setAnteriores({ ventas: v, compras: c });
+      setBuscando(false);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [d0, d1]);
+
+  const ventasBase = anteriores?.ventas ?? ventas;
+  const comprasBase = anteriores?.compras ?? facturasCompra;
+
+  const ventasFiltradas = useMemo(() => ventasBase.filter((v) => enRango(v.creado_en)), [ventasBase, d0, d1]);
+  const comprasFiltradas = useMemo(() => comprasBase.filter((f) => enRango(f.fecha_factura)), [comprasBase, d0, d1]);
+  const reparacionesFiltradas = useMemo(() => reparaciones.filter((r) => enRango(r.creado_en)), [reparaciones, d0, d1]);
+  const presTallerFiltrados = useMemo(() => presupuestosTaller.filter((p) => enRango(p.creado_en)), [presupuestosTaller, d0, d1]);
 
   const ventasReporte = useMemo(() => {
     let efectivo = 0;
@@ -96,15 +163,35 @@ export default function ReportesView({
   }, [reparacionesFiltradas, presTallerFiltrados]);
 
   const diferencia = ventasReporte.totalReal - comprasReporte.total;
-  const porMes = useMemo(() => agruparPorMes(ventas, facturasCompra), [ventas, facturasCompra]);
+  const porPeriodo = useMemo(() => agruparPeriodo(d0, d1, ventasFiltradas, comprasFiltradas), [d0, d1, ventasFiltradas, comprasFiltradas]);
+  const fechaCorta = (f: string) => (f ? f.split("-").reverse().join("/") : "");
+  const subtitulo = d0 === d1 ? fechaCorta(d0) : `${fechaCorta(d0)} al ${fechaCorta(d1)}`;
 
   return (
     <div>
-      <div className="mb-5 flex items-center gap-2.5">
+      <div className="mb-5 flex flex-wrap items-center gap-2.5">
         <label className="text-xs font-semibold text-ink-soft">Período</label>
         <FechaInput value={desde} onChange={setDesde} className={FIELD} />
         <span className="text-xs text-ink-faint">a</span>
         <FechaInput value={hasta} onChange={setHasta} className={FIELD} />
+        <div className="flex flex-wrap gap-1">
+          {atajos().map(([label, a, b]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                setDesde(a);
+                setHasta(b);
+              }}
+              className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                desde === a && hasta === b ? "border-copper bg-copper text-white" : "border-border text-ink-soft hover:bg-bg"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {buscando && <span className="text-xs text-ink-faint">Buscando datos anteriores…</span>}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -140,11 +227,11 @@ export default function ReportesView({
       </div>
 
       <div className="mt-4">
-        <ComprasVsVentas datos={porMes} />
+        <ComprasVsVentas datos={porPeriodo} subtitulo={subtitulo} />
       </div>
 
       <div className="mt-4">
-        <MasVendidos desde={desde} hasta={hasta} />
+        <MasVendidos desde={d0} hasta={d1} />
       </div>
     </div>
   );
