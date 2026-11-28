@@ -31,7 +31,7 @@ const finDia = (iso: string) => `${iso}T23:59:59.999-03:00`;
 export default function MasVendidos({ desde, hasta }: { desde: string; hasta: string }) {
   const [ranking, setRanking] = useState<Ranking[]>([]);
   const [cargando, setCargando] = useState(false);
-  const [orden, setOrden] = useState<"unidades" | "importe">("unidades");
+  const [orden, setOrden] = useState<"unidades" | "ventas" | "importe">("unidades");
   const [verTodos, setVerTodos] = useState(false);
 
   useEffect(() => {
@@ -72,9 +72,10 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
     };
   }, [desde, hasta]);
 
-  const ordenados = [...ranking].sort((a, b) => (orden === "unidades" ? b.unidades - a.unidades : b.importe - a.importe));
+  const valorDe = (r: Ranking) => (orden === "unidades" ? r.unidades : orden === "ventas" ? r.veces : r.importe);
+  const ordenados = [...ranking].sort((a, b) => valorDe(b) - valorDe(a) || b.importe - a.importe);
   const visibles = verTodos ? ordenados.slice(0, 200) : ordenados.slice(0, 20);
-  const maximo = Math.max(1, ...visibles.map((r) => (orden === "unidades" ? r.unidades : r.importe)));
+  const maximo = Math.max(1, ...visibles.map(valorDe));
 
   return (
     <div className="rounded-[28px] border border-border bg-surface/70 p-5 sm:p-6">
@@ -87,6 +88,7 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
           {(
             [
               ["unidades", "Por unidades"],
+              ["ventas", "Por ventas"],
               ["importe", "Por importe"],
             ] as const
           ).map(([id, label]) => (
@@ -112,7 +114,7 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
         <>
           <div className="flex flex-col gap-1">
             {visibles.map((r, i) => {
-              const valor = orden === "unidades" ? r.unidades : r.importe;
+              const valor = valorDe(r);
               return (
                 <div key={r.clave} className="relative overflow-hidden rounded-2xl border border-border bg-surface px-4 py-2.5">
                   <div
@@ -133,9 +135,17 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-mono font-semibold text-ink">
-                        {r.unidades.toLocaleString("es-AR", { maximumFractionDigits: 2 })} u.
+                        {orden === "ventas"
+                          ? `${r.veces} ${r.veces === 1 ? "venta" : "ventas"}`
+                          : orden === "importe"
+                            ? money(r.importe)
+                            : `${r.unidades.toLocaleString("es-AR", { maximumFractionDigits: 2 })} u.`}
                       </p>
-                      <p className="font-mono text-xs text-ink-soft">{money(r.importe)}</p>
+                      <p className="font-mono text-xs text-ink-soft">
+                        {orden === "importe"
+                          ? `${r.unidades.toLocaleString("es-AR", { maximumFractionDigits: 2 })} u.`
+                          : money(r.importe)}
+                      </p>
                     </div>
                   </div>
                 </div>
