@@ -24,6 +24,18 @@ interface Ranking {
   veces: number;
 }
 
+interface RankingRpc {
+  clave: string;
+  codigo: string;
+  marca: string;
+  descripcion: string;
+  unidades: number | string;
+  importe: number | string;
+  veces: number | string;
+}
+
+const LIMITE = 100;
+
 // Inicio del día argentino (UTC-3) en ISO, para filtrar creado_en.
 const inicioDia = (iso: string) => `${iso}T00:00:00-03:00`;
 const finDia = (iso: string) => `${iso}T23:59:59.999-03:00`;
@@ -40,6 +52,34 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
     (async () => {
       setCargando(true);
       const supabase = createClient();
+      // Rápido: la base devuelve el ranking ya armado (migración 0018).
+      const rpc = supabase.rpc.bind(supabase) as unknown as (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => PromiseLike<{ data: RankingRpc[] | null; error: unknown }>;
+      const { data: armado, error } = await rpc("mas_vendidos", {
+        p_desde: inicioDia(desde),
+        p_hasta: finDia(hasta),
+        p_orden: orden,
+        p_limite: LIMITE,
+      });
+      if (cancelado) return;
+      if (!error && armado) {
+        setRanking(
+          armado.map((r) => ({
+            clave: r.clave,
+            codigo: r.codigo,
+            marca: r.marca,
+            descripcion: r.descripcion,
+            unidades: Number(r.unidades),
+            importe: Number(r.importe),
+            veces: Number(r.veces),
+          })),
+        );
+        setCargando(false);
+        return;
+      }
+      // Si la función todavía no existe en la base: se agrupa acá (más lento).
       const filas = await traerTodo<ItemRow>((d, h) =>
         supabase
           .from("venta_items")
@@ -70,11 +110,11 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
     return () => {
       cancelado = true;
     };
-  }, [desde, hasta]);
+  }, [desde, hasta, orden]);
 
   const valorDe = (r: Ranking) => (orden === "unidades" ? r.unidades : orden === "ventas" ? r.veces : r.importe);
   const ordenados = [...ranking].sort((a, b) => valorDe(b) - valorDe(a) || b.importe - a.importe);
-  const visibles = verTodos ? ordenados.slice(0, 200) : ordenados.slice(0, 20);
+  const visibles = verTodos ? ordenados.slice(0, LIMITE) : ordenados.slice(0, 20);
   const maximo = Math.max(1, ...visibles.map(valorDe));
 
   return (
@@ -158,7 +198,7 @@ export default function MasVendidos({ desde, hasta }: { desde: string; hasta: st
               onClick={() => setVerTodos((v) => !v)}
               className="mt-3 w-full rounded-lg border border-border py-2 text-xs font-medium text-ink-soft hover:bg-bg"
             >
-              {verTodos ? "Ver solo los 20 primeros" : `Ver más (${Math.min(ordenados.length, 200)} artículos)`}
+              {verTodos ? "Ver solo los 20 primeros" : `Ver más (${Math.min(ordenados.length, LIMITE)} artículos)`}
             </button>
           )}
         </>

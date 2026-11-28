@@ -28,7 +28,7 @@ export default async function ReportesPage() {
     traerTodo<VentaRow>((d, h) =>
       supabase
         .from("ventas")
-        .select("id, numero, tipo, doc_type, empresa_cuit, cliente_nombre, dni, condicion_pago, subtotal, descuento, total, discrimina_iva, cae, cae_vencimiento, creado_en")
+        .select("id, doc_type, condicion_pago, total, creado_en")
         .gte("creado_en", new Date(Date.now() - 400 * 86400000).toISOString())
         .order("creado_en", { ascending: false })
         .order("id")

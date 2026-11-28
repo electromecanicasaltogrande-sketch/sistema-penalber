@@ -67,10 +67,13 @@ export async function eliminarVenta(venta: VentaRow) {
 
 export async function buildComprobanteDoc(venta: VentaRow): Promise<ComprobanteDocData> {
   const supabase = createClient();
-  const { data: itemsData } = await supabase
-    .from("venta_items")
-    .select("codigo, descripcion, marca, cantidad, precio, iva")
-    .eq("venta_id", venta.id);
+  // Renglones y datos del cliente a la vez (antes era una consulta detrás de la otra).
+  const [{ data: itemsData }, { data: cliData }] = await Promise.all([
+    supabase.from("venta_items").select("codigo, descripcion, marca, cantidad, precio, iva").eq("venta_id", venta.id),
+    venta.cliente_id
+      ? supabase.from("clientes").select("codigo, cuit, direccion, localidad, condicion_iva").eq("id", venta.cliente_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
 
   const items: CartItem[] = (itemsData ?? []).map((it) => ({
     codigo: it.codigo,
@@ -82,16 +85,8 @@ export async function buildComprobanteDoc(venta: VentaRow): Promise<ComprobanteD
   }));
 
   let clienteCodigo: string | undefined;
-  let cli: { codigo: number | null; cuit: string; direccion: string; localidad: string; condicion_iva: string | null } | null = null;
-  if (venta.cliente_id) {
-    const { data } = await supabase
-      .from("clientes")
-      .select("codigo, cuit, direccion, localidad, condicion_iva")
-      .eq("id", venta.cliente_id)
-      .maybeSingle();
-    cli = data;
-    if (cli?.codigo) clienteCodigo = String(cli.codigo);
-  }
+  const cli = cliData as { codigo: number | null; cuit: string; direccion: string; localidad: string; condicion_iva: string | null } | null;
+  if (cli?.codigo) clienteCodigo = String(cli.codigo);
 
   const empresa = EMPRESAS.find((e) => e.cuit === venta.empresa_cuit) ?? EMPRESAS[0];
   const formaPago = FORMAS_PAGO.find((f) => f.id === venta.condicion_pago)?.label ?? venta.condicion_pago;

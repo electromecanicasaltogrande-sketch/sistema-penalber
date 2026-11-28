@@ -94,7 +94,7 @@ export default function ReportesView({
       traerTodo<VentaRow>((a, b) =>
         supabase
           .from("ventas")
-          .select("id, numero, tipo, doc_type, empresa_cuit, cliente_nombre, dni, condicion_pago, subtotal, descuento, total, discrimina_iva, cae, cae_vencimiento, creado_en")
+          .select("id, doc_type, condicion_pago, total, creado_en")
           .gte("creado_en", `${d0}T00:00:00-03:00`)
           .lte("creado_en", `${d1}T23:59:59.999-03:00`)
           .order("id")
