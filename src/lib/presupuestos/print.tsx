@@ -12,11 +12,15 @@ export interface PresupuestoPrintData {
   clienteNombre: string;
   items: CartItem[];
   total: number;
+  sinIva?: boolean; // precios cotizados sin IVA
   fecha: string;
   config: PresupuestoConfig;
 }
 
 function Contenido({ doc }: { doc: PresupuestoPrintData }) {
+  const sumaItems = Math.round(doc.items.reduce((a, it) => a + it.precio * it.cantidad, 0) * 100) / 100;
+  // Si el total guardado es menor a la suma de los artículos, es el 10% off
+  const bonificacion = Math.round((sumaItems - doc.total) * 100) / 100 > 0.01 ? Math.round((sumaItems - doc.total) * 100) / 100 : 0;
   return (
     <div className="bg-white p-8 text-black">
       <div className="flex items-start justify-between border-b line-40 pb-3">
@@ -59,8 +63,24 @@ function Contenido({ doc }: { doc: PresupuestoPrintData }) {
       </table>
 
       <div className="mt-3 flex justify-end">
-        <div className="w-56 border-t line-40 pt-1.5 text-right text-base font-bold">
-          Total: {money(doc.total)}
+        <div className="w-64 border-t line-40 pt-1.5 text-right text-sm">
+          {bonificacion > 0 && (
+            <>
+              <p className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{money(sumaItems)}</span>
+              </p>
+              <p className="flex justify-between">
+                <span>Bonificación 10%</span>
+                <span>-{money(bonificacion)}</span>
+              </p>
+            </>
+          )}
+          <p className="flex justify-between text-base font-bold">
+            <span>{doc.sinIva ? "Total (sin IVA)" : "Total"}</span>
+            <span>{money(doc.total)}</span>
+          </p>
+          {doc.sinIva && <p className="mt-0.5 text-[11px] ink-70">Precios expresados sin IVA.</p>}
         </div>
       </div>
 

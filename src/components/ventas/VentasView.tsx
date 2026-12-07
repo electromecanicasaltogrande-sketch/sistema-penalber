@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Cantidad from "@/components/ui/Cantidad";
 import { BotonQuitar, Interruptor } from "@/components/ui/Controles";
+import { BotonRedondearItem, RedondearTotal, usePasoRedondeo } from "@/components/ui/Redondeo";
+import { descuento10, redondearItem, redondearTotal } from "@/lib/redondeo";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { buscarArticulosPorCodigos } from "@/lib/articulos/search";
@@ -49,6 +51,7 @@ export default function VentasView({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discIva, setDiscIva] = useState(false);
   const [desc10, setDesc10] = useState(false);
+  const [pasoRedondeo, setPasoRedondeo] = usePasoRedondeo();
 
   const [clienteSearch, setClienteSearch] = useState("");
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
@@ -75,7 +78,7 @@ export default function VentasView({
       const supabase = createClient();
       const { data: p } = await supabase
         .from("presupuestos_venta")
-        .select("cliente_id, cliente_nombre")
+        .select("cliente_id, cliente_nombre, subtotal")
         .eq("id", presupuestoId)
         .single();
       const { data: items } = await supabase
@@ -93,6 +96,9 @@ export default function VentasView({
             iva: Number(it.iva),
           })),
         );
+        // Si el presupuesto tenía 10% off (total menor que la suma de los artículos), se aplica igual
+        const suma = items.reduce((a, it) => a + Number(it.precio) * Number(it.cantidad), 0);
+        if (p && Number(p.subtotal) < suma - 0.01) setDesc10(true);
       }
       if (p) {
         const match = clientes.find((c) => c.razonSocial === p.cliente_nombre);
@@ -248,6 +254,13 @@ export default function VentasView({
   function setPrecio(idx: number, val: number) {
     setCart((prev) => prev.map((c, i) => (i === idx ? { ...c, precio: Math.max(0, val) } : c)));
   }
+  // Redondeo para arriba: de un artículo o del total (ajusta los precios de los artículos)
+  function redondearLinea(idx: number) {
+    setCart((prev) => prev.map((c, i) => (i === idx ? redondearItem(c, { sinIva: discIva, desc10 }, pasoRedondeo) : c)));
+  }
+  function redondearCuenta() {
+    setCart((prev) => redondearTotal(prev, { sinIva: discIva, desc10 }, pasoRedondeo));
+  }
   function removeLine(idx: number) {
     setCart((prev) => prev.filter((_, i) => i !== idx));
   }
@@ -259,7 +272,7 @@ export default function VentasView({
   const subtotalLista = cart.reduce((s, c) => s + c.precio * c.cantidad, 0);
   const subtotal = itemsVenta.reduce((s, c) => s + c.precio * c.cantidad, 0);
   const ivaQuitado = subtotalLista - subtotal;
-  const descuento = desc10 ? subtotal * 0.1 : 0;
+  const descuento = desc10 ? descuento10(subtotal) : 0;
   const total = subtotal - descuento;
 
   function confirmarVenta() {
@@ -547,6 +560,9 @@ export default function VentasView({
                     />
                   </div>
                 </div>
+                <div className="flex justify-end">
+                  <BotonRedondearItem precio={discIva ? sinIva(c) : c.precio} paso={pasoRedondeo} onClick={() => redondearLinea(i)} />
+                </div>
                 <div className="mt-1.5 flex justify-between text-xs">
                   <span className={discIva ? "text-success" : "text-ink-faint"}>
                     {discIva ? `sin IVA ${money(sinIva(c))} c/u` : `IVA ${c.iva}%`}
@@ -589,6 +605,7 @@ export default function VentasView({
                     {discIva && (
                       <span className="mt-0.5 block font-mono text-[11px] text-success">sin IVA {money(sinIva(c))}</span>
                     )}
+                    <BotonRedondearItem precio={discIva ? sinIva(c) : c.precio} paso={pasoRedondeo} onClick={() => redondearLinea(i)} />
                   </td>
                   <td className="px-2.5 py-2 font-mono text-xs">
                     {discIva ? <span className="text-danger">−{money((c.precio - sinIva(c)) * c.cantidad)}</span> : `${c.iva}%`}
@@ -827,6 +844,8 @@ export default function VentasView({
             <span>{discIva ? "Total sin IVA" : "Total"}</span>
             <span className="font-mono">{money(total)}</span>
           </div>
+
+          <RedondearTotal total={total} paso={pasoRedondeo} onPaso={setPasoRedondeo} onRedondear={redondearCuenta} />
 
           <button
             onClick={confirmarVenta}

@@ -2,7 +2,9 @@
 
 import FechaInput from "@/components/ui/FechaInput";
 import Cantidad from "@/components/ui/Cantidad";
-import { BotonQuitar } from "@/components/ui/Controles";
+import { BotonQuitar, Interruptor } from "@/components/ui/Controles";
+import { BotonRedondearItem, RedondearTotal, usePasoRedondeo } from "@/components/ui/Redondeo";
+import { descuento10, precioCobrado, r2, redondearItem, redondearTotal } from "@/lib/redondeo";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -48,6 +50,9 @@ export default function PresupuestosView({
   const [manQty, setManQty] = useState("1");
   const [manPrice, setManPrice] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [discIva, setDiscIva] = useState(false);
+  const [desc10, setDesc10] = useState(false);
+  const [pasoRedondeo, setPasoRedondeo] = usePasoRedondeo();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [printDoc, setPrintDoc] = useState<PresupuestoPrintData | null>(null);
@@ -82,7 +87,16 @@ export default function PresupuestosView({
     setManPrice("");
   }
 
-  const total = cart.reduce((s, c) => s + c.precio * c.cantidad, 0);
+  // Igual que en Ventas: con "Sin IVA" se cotiza el precio sin el IVA que trae adentro,
+  // y el 10% off se descuenta del subtotal.
+  const opciones = { sinIva: discIva, desc10 };
+  const cobrado = (c: CartItem) => precioCobrado(c.precio, c.iva, discIva);
+  const itemsPresupuesto: CartItem[] = discIva ? cart.map((c) => ({ ...c, precio: cobrado(c) })) : cart;
+  const subtotalLista = r2(cart.reduce((s, c) => s + c.precio * c.cantidad, 0));
+  const subtotal = r2(itemsPresupuesto.reduce((s, c) => s + c.precio * c.cantidad, 0));
+  const ivaQuitado = r2(subtotalLista - subtotal);
+  const descuento = desc10 ? descuento10(subtotal) : 0;
+  const total = r2(subtotal - descuento);
 
   async function guardarConfig() {
     const supabase = createClient();
@@ -122,7 +136,7 @@ export default function PresupuestosView({
       if (insErr || !row) throw insErr;
 
       await supabase.from("presupuesto_venta_items").insert(
-        cart.map((c) => ({
+        itemsPresupuesto.map((c) => ({
           presupuesto_id: row.id,
           codigo: c.codigo,
           descripcion: c.descripcion,
@@ -150,8 +164,9 @@ export default function PresupuestosView({
       setPrintDoc({
         numero,
         clienteNombre: clienteLabel,
-        items: cart,
+        items: itemsPresupuesto,
         total,
+        sinIva: discIva,
         fecha: new Date().toLocaleDateString("es-AR"),
         config,
       });
@@ -343,8 +358,16 @@ export default function PresupuestosView({
                     onChange={(n) => setCart((prev) => prev.map((x, idx) => (idx === i ? { ...x, cantidad: n } : x)))}
                   />
                 </td>
-                          <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio)}</td>
-                          <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio * c.cantidad)}</td>
+                          <td className="px-2.5 py-2 font-mono text-xs">
+                            {money(c.precio)}
+                            {discIva && <span className="block text-[11px] text-success">sin IVA {money(cobrado(c))}</span>}
+                            <BotonRedondearItem
+                              precio={cobrado(c)}
+                              paso={pasoRedondeo}
+                              onClick={() => setCart((prev) => prev.map((x, idx) => (idx === i ? redondearItem(x, opciones, pasoRedondeo) : x)))}
+                            />
+                          </td>
+                          <td className="px-2.5 py-2 font-mono text-xs">{money(cobrado(c) * c.cantidad)}</td>
                           <td className="px-2.5 py-2">
                             <BotonQuitar onClick={() => setCart((prev) => prev.filter((_, idx) => idx !== i))} />
                           </td>
@@ -357,10 +380,44 @@ export default function PresupuestosView({
               </div>
 
               <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
+                <div className="mb-3 flex flex-col gap-1.5">
+                  <Interruptor activo={discIva} onChange={setDiscIva} texto="Sin IVA" detalle="Descuenta el IVA que incluye el precio" />
+                  <Interruptor activo={desc10} onChange={setDesc10} texto="Aplicar 10% off" />
+                </div>
+                {discIva && (
+                  <>
+                    <div className="flex justify-between border-b border-border py-1.5 text-sm">
+                      <span className="text-ink-soft">Precio de lista (con IVA)</span>
+                      <span className="font-mono">{money(subtotalLista)}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-border py-1.5 text-sm text-danger">
+                      <span>IVA descontado</span>
+                      <span className="font-mono">-{money(ivaQuitado)}</span>
+                    </div>
+                  </>
+                )}
+                {(discIva || desc10) && (
+                  <div className="flex justify-between border-b border-border py-1.5 text-sm">
+                    <span className="text-ink-soft">{discIva ? "Subtotal sin IVA" : "Subtotal"}</span>
+                    <span className="font-mono">{money(subtotal)}</span>
+                  </div>
+                )}
+                {desc10 && (
+                  <div className="flex justify-between border-b border-border py-1.5 text-sm text-danger">
+                    <span>Descuento 10%</span>
+                    <span className="font-mono">-{money(descuento)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-b border-border py-2 text-base font-bold">
-                  <span>Total</span>
+                  <span>{discIva ? "Total sin IVA" : "Total"}</span>
                   <span className="font-mono">{money(total)}</span>
                 </div>
+                <RedondearTotal
+                  total={total}
+                  paso={pasoRedondeo}
+                  onPaso={setPasoRedondeo}
+                  onRedondear={() => setCart((prev) => redondearTotal(prev, opciones, pasoRedondeo))}
+                />
                 {error && <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</p>}
                 <button
                   onClick={generarPresupuesto}
