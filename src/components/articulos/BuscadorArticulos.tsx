@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   buscarArticuloExacto,
@@ -11,6 +11,7 @@ import {
 import { money } from "@/lib/format";
 import type { Articulo } from "@/lib/articulos/types";
 import FiltroMultiple from "./FiltroMultiple";
+import EscanerCamara from "./EscanerCamara";
 
 const FIELD_BASE =
   "rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-copper focus:ring-1 focus:ring-copper";
@@ -26,11 +27,13 @@ export default function BuscadorArticulos({
   autoFocus,
   mostrarStock = true,
   mostrarPrecio = "minorista",
+  conCamara = false,
 }: {
   onSelect: (a: Articulo) => void;
   autoFocus?: boolean;
   mostrarStock?: boolean;
   mostrarPrecio?: "minorista" | "mayorista" | "ninguno";
+  conCamara?: boolean;
 }) {
   const [codigo, setCodigo] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -40,6 +43,8 @@ export default function BuscadorArticulos({
   const [marcasDisponibles, setMarcasDisponibles] = useState<string[]>([]);
   const [resultados, setResultados] = useState<Articulo[]>([]);
   const codigoRef = useRef<HTMLInputElement>(null);
+  const [escaneando, setEscaneando] = useState(false);
+  const [avisoEscaneo, setAvisoEscaneo] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
@@ -86,9 +91,25 @@ export default function BuscadorArticulos({
     if (resultados.length === 1) return seleccionar(resultados[0]);
   }
 
+  // Lo leído con la cámara se busca como código de barras o código; si no hay uno exacto,
+  // queda escrito en el buscador para elegir de la lista (p. ej. mismo código en dos marcas).
+  const alEscanear = useCallback(async (texto: string) => {
+    setEscaneando(false);
+    const supabase = createClient();
+    const exacto = await buscarArticuloExacto(supabase, texto);
+    if (exacto) {
+      setAvisoEscaneo("");
+      onSelect(exacto);
+      return;
+    }
+    setCodigo(texto);
+    setAvisoEscaneo(`Se leyó "${texto}". No hay un artículo exacto con ese código: elegilo de la lista si aparece.`);
+  }, [onSelect]);
+
   return (
     <div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {escaneando && <EscanerCamara onCodigo={alEscanear} onClose={() => setEscaneando(false)} />}
+      <div className={`grid grid-cols-1 gap-2 ${conCamara ? "sm:grid-cols-[1fr_1fr_auto]" : "sm:grid-cols-2"}`}>
         <input
           ref={codigoRef}
           autoFocus={autoFocus}
@@ -105,7 +126,25 @@ export default function BuscadorArticulos({
           placeholder="Buscar por descripción…"
           className={FIELD_BASE}
         />
+        {conCamara && (
+          <button
+            type="button"
+            onClick={() => {
+              setAvisoEscaneo("");
+              setEscaneando(true);
+            }}
+            aria-label="Escanear código con la cámara"
+            title="Escanear código con la cámara"
+            className="flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-ink hover:bg-bg"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" />
+            </svg>
+            <span className="sm:hidden">Escanear con la cámara</span>
+          </button>
+        )}
       </div>
+      {avisoEscaneo && <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">{avisoEscaneo}</p>}
 
       <div className="mt-2 flex flex-wrap gap-2">
         <FiltroMultiple label="Marcas" opciones={marcasDisponibles} seleccion={marcas} onToggle={toggleMarca} />

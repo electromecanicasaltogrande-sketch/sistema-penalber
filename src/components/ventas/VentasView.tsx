@@ -250,11 +250,15 @@ export default function VentasView({
     setCart((prev) => prev.filter((_, i) => i !== idx));
   }
 
-  const subtotal = cart.reduce((s, c) => s + c.precio * c.cantidad, 0);
+  // Los precios cargados incluyen el IVA. Con "Sin IVA" se cobra el precio sin el IVA que trae
+  // adentro (precio / 1,21 para 21%): eso es lo que se guarda, se factura y se imprime.
+  const sinIva = (c: CartItem) => Math.round((c.precio / (1 + (c.iva ?? 21) / 100)) * 100) / 100;
+  const itemsVenta: CartItem[] = discIva ? cart.map((c) => ({ ...c, precio: sinIva(c) })) : cart;
+  const subtotalLista = cart.reduce((s, c) => s + c.precio * c.cantidad, 0);
+  const subtotal = itemsVenta.reduce((s, c) => s + c.precio * c.cantidad, 0);
+  const ivaQuitado = subtotalLista - subtotal;
   const descuento = desc10 ? subtotal * 0.1 : 0;
   const total = subtotal - descuento;
-  const neto = total / 1.21;
-  const ivaMonto = total - neto;
 
   function confirmarVenta() {
     if (cart.length === 0) return;
@@ -318,7 +322,7 @@ export default function VentasView({
             empresaCuit: empresa.cuit,
             docType,
             receptor: receptorParaArca(),
-            items: cart.map((c) => ({ cantidad: c.cantidad, precio: c.precio, iva: c.iva })),
+            items: itemsVenta.map((c) => ({ cantidad: c.cantidad, precio: c.precio, iva: c.iva })),
             descuento,
             ncReferencia: isNC ? ncRef || undefined : undefined,
           }),
@@ -373,7 +377,7 @@ export default function VentasView({
       if (ventaErr || !ventaRow) throw ventaErr;
 
       await supabase.from("venta_items").insert(
-        cart.map((c) => ({
+        itemsVenta.map((c) => ({
           venta_id: ventaRow.id,
           codigo: c.codigo,
           descripcion: c.descripcion,
@@ -446,7 +450,7 @@ export default function VentasView({
         condicionPagoLabel: isNC
           ? "Nota de crédito"
           : (FORMAS_PAGO.find((f) => f.id === condicionPago)?.label ?? condicionPago),
-        items: cart,
+        items: itemsVenta,
         subtotal: totalVenta + descuento,
         descuento,
         total: totalVenta,
@@ -484,7 +488,7 @@ export default function VentasView({
           </div>
 
           {entryMode === "code" ? (
-            <BuscadorArticulos onSelect={addToCart} autoFocus />
+            <BuscadorArticulos onSelect={addToCart} autoFocus conCamara />
           ) : (
             <div className="flex gap-2">
               <input
@@ -551,11 +555,14 @@ export default function VentasView({
                       onChange={(e) => setPrecio(i, parseFloat(e.target.value) || 0)}
                       className="w-24 rounded border border-border px-1.5 py-1 font-mono text-xs"
                     />
+                    {discIva && (
+                      <span className="mt-0.5 block font-mono text-[11px] text-success">sin IVA {money(sinIva(c))}</span>
+                    )}
                   </td>
                   <td className="px-2.5 py-2 font-mono text-xs">
-                    {discIva ? money(c.precio * c.cantidad - (c.precio * c.cantidad) / 1.21) : `${c.iva}%`}
+                    {discIva ? <span className="text-danger">−{money((c.precio - sinIva(c)) * c.cantidad)}</span> : `${c.iva}%`}
                   </td>
-                  <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio * c.cantidad)}</td>
+                  <td className="px-2.5 py-2 font-mono text-xs">{money(discIva ? sinIva(c) * c.cantidad : c.precio * c.cantidad)}</td>
                   <td className="px-2.5 py-2">
                     <button onClick={() => removeLine(i)} className="text-xs font-medium text-danger">
                       Quitar
@@ -756,7 +763,7 @@ export default function VentasView({
         <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
           <label className="mb-2 flex items-center gap-2 text-sm text-ink-soft">
             <input type="checkbox" checked={discIva} onChange={(e) => setDiscIva(e.target.checked)} />
-            Discriminar IVA (21%) al mostrar el total
+            Sin IVA (descuenta el IVA que incluye el precio)
           </label>
           <label className="mb-3 flex items-center gap-2 text-sm text-ink-soft">
             <input type="checkbox" checked={desc10} onChange={(e) => setDesc10(e.target.checked)} />
@@ -769,8 +776,20 @@ export default function VentasView({
             </p>
           )}
 
+          {discIva && (
+            <>
+              <div className="flex justify-between border-b border-border py-1.5 text-sm">
+                <span className="text-ink-soft">Precio de lista (con IVA)</span>
+                <span className="font-mono">{money(subtotalLista)}</span>
+              </div>
+              <div className="flex justify-between border-b border-border py-1.5 text-sm text-danger">
+                <span>IVA descontado</span>
+                <span className="font-mono">-{money(ivaQuitado)}</span>
+              </div>
+            </>
+          )}
           <div className="flex justify-between border-b border-border py-1.5 text-sm">
-            <span className="text-ink-soft">Subtotal</span>
+            <span className="text-ink-soft">{discIva ? "Subtotal sin IVA" : "Subtotal"}</span>
             <span className="font-mono">{money(subtotal)}</span>
           </div>
           {desc10 && (
@@ -779,16 +798,8 @@ export default function VentasView({
               <span className="font-mono">-{money(descuento)}</span>
             </div>
           )}
-          {discIva && (
-            <div className="flex justify-between border-b border-border py-1.5 text-xs text-ink-faint">
-              <span>Neto / IVA</span>
-              <span className="font-mono">
-                {money(neto)} + {money(ivaMonto)}
-              </span>
-            </div>
-          )}
           <div className="flex justify-between py-2 text-base font-bold">
-            <span>{discIva ? "Total (Neto + IVA)" : "Total"}</span>
+            <span>{discIva ? "Total sin IVA" : "Total"}</span>
             <span className="font-mono">{money(total)}</span>
           </div>
 
