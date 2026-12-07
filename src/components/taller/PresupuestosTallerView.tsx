@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import Cantidad from "@/components/ui/Cantidad";
 import { BotonQuitar } from "@/components/ui/Controles";
 import { createClient } from "@/lib/supabase/client";
@@ -25,16 +27,16 @@ export default function PresupuestosTallerView({
   const [clientes] = useState(initialClientes);
   const [presupuestos, setPresupuestos] = useState(initialPresupuestos);
 
-  const [clienteNombre, setClienteNombre] = useState("");
-  const [clienteTelefono, setClienteTelefono] = useState("");
+  const [clienteNombre, setClienteNombre] = useGuardado("presupuestos-taller:clienteNombre", "");
+  const [clienteTelefono, setClienteTelefono] = useGuardado("presupuestos-taller:clienteTelefono", "");
   const [showSuggest, setShowSuggest] = useState(false);
-  const [entryMode, setEntryMode] = useState<"code" | "manual">("code");
-  const [manDesc, setManDesc] = useState("");
-  const [manQty, setManQty] = useState("1");
-  const [manPrice, setManPrice] = useState("");
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [discIva, setDiscIva] = useState(false);
-  const [desc10, setDesc10] = useState(false);
+  const [entryMode, setEntryMode] = useGuardado<"code" | "manual">("presupuestos-taller:entryMode", "code");
+  const [manDesc, setManDesc] = useGuardado("presupuestos-taller:manDesc", "");
+  const [manQty, setManQty] = useGuardado("presupuestos-taller:manQty", "1");
+  const [manPrice, setManPrice] = useGuardado("presupuestos-taller:manPrice", "");
+  const [cart, setCart] = useGuardado<CartItem[]>("presupuestos-taller:cart", []);
+  const [discIva, setDiscIva] = useGuardado("presupuestos-taller:discIva", false);
+  const [desc10, setDesc10] = useGuardado("presupuestos-taller:desc10", false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [buscarCliente, setBuscarCliente] = useState("");
@@ -204,7 +206,7 @@ export default function PresupuestosTallerView({
         </div>
 
         <div className="mb-4 rounded-[var(--radius-app)] border border-border bg-surface p-3.5">
-          <div className="mb-2 flex gap-1 border-b border-border">
+          <div className="mb-2 flex items-end gap-1 border-b border-border">
             {(["code", "manual"] as const).map((m) => (
               <button
                 key={m}
@@ -214,6 +216,7 @@ export default function PresupuestosTallerView({
                 {m === "code" ? "Por código" : "Manual"}
               </button>
             ))}
+           <BotonDescartar visible={cart.length > 0 || !!clienteNombre || !!clienteTelefono || !!manDesc || !!manPrice || discIva || desc10} que="este presupuesto" className="mb-1 ml-auto" onDescartar={() => descartarBorrador("presupuestos-taller")} />
           </div>
           {entryMode === "code" ? (
             <BuscadorArticulos onSelect={addToCart} />

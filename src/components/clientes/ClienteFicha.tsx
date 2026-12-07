@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import { createClient } from "@/lib/supabase/client";
 import FechaInput from "@/components/ui/FechaInput";
 import { money } from "@/lib/format";
@@ -35,16 +37,16 @@ export default function ClienteFicha({
   onDeleted: (id: string) => void;
   onUpdated: (c: Cliente) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("deuda");
+  const [tab, setTab] = useGuardado<Tab>(`ctacte:${cliente.id}:tab`, "deuda");
   const [comps, setComps] = useState<CtaCteComprobante[]>([]);
   const [loading, setLoading] = useState(true);
   const [empresaFiltro, setEmpresaFiltro] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
-  const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
-  const [formaPago, setFormaPago] = useState("Efectivo");
-  const [descuento10, setDescuento10] = useState(false);
-  const [montoPago, setMontoPago] = useState("");
+  const [seleccionadas, setSeleccionadas] = useGuardado<string[]>(`ctacte:${cliente.id}:seleccionadas`, []);
+  const [formaPago, setFormaPago] = useGuardado(`ctacte:${cliente.id}:formaPago`, "Efectivo");
+  const [descuento10, setDescuento10] = useGuardado(`ctacte:${cliente.id}:descuento10`, false);
+  const [montoPago, setMontoPago] = useGuardado(`ctacte:${cliente.id}:montoPago`, "");
   const [recibo, setRecibo] = useState<ReciboData | null>(null);
   const [seleccionDetalle, setSeleccionDetalle] = useState<Set<string>>(new Set());
   const [detalleCuenta, setDetalleCuenta] = useState<DetalleCuentaData | null>(null);
@@ -70,9 +72,8 @@ export default function ClienteFicha({
     setLocalidad(cliente.localidad);
     setTipoComprobanteDefault(cliente.tipoComprobanteDefault ?? "");
     setCondicionIva(cliente.condicionIva ?? "");
-    setSeleccionadas([]);
+    // El pago a medio cargar y la pestaña quedan guardados por cliente (no se borran al cambiar de cliente)
     setSeleccionDetalle(new Set());
-    setTab("deuda");
   }, [cliente.id]);
 
   useEffect(() => {
@@ -580,6 +581,17 @@ export default function ClienteFicha({
 
       {tab === "pago" && (
         <div className="mt-4">
+          <div className="mb-2 flex justify-end empty:hidden">
+            <BotonDescartar
+              visible={seleccionadas.length > 0 || !!montoPago || descuento10 || formaPago !== "Efectivo"}
+              que="este pago"
+              onDescartar={() => {
+                descartarBorrador(`ctacte:${cliente.id}`);
+                setTab("pago");
+                setError("");
+              }}
+            />
+          </div>
           {pendientes.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-faint">
               No tiene comprobantes pendientes en este filtro 🎉

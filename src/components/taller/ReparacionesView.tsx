@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import Cantidad from "@/components/ui/Cantidad";
 import { BotonQuitar } from "@/components/ui/Controles";
 import { useSearchParams } from "next/navigation";
@@ -31,18 +33,18 @@ export default function ReparacionesView({
   const [clientes] = useState(initialClientes);
   const [reparaciones, setReparaciones] = useState(initialReparaciones);
 
-  const [clienteNombre, setClienteNombre] = useState("");
-  const [clienteTelefono, setClienteTelefono] = useState("");
+  const [clienteNombre, setClienteNombre] = useGuardado("reparaciones:clienteNombre", "");
+  const [clienteTelefono, setClienteTelefono] = useGuardado("reparaciones:clienteTelefono", "");
   const [showSuggest, setShowSuggest] = useState(false);
 
-  const [entryMode, setEntryMode] = useState<"code" | "manual">("code");
-  const [manDesc, setManDesc] = useState("");
-  const [manQty, setManQty] = useState("1");
-  const [manPrice, setManPrice] = useState("");
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [discIva, setDiscIva] = useState(false);
-  const [desc10, setDesc10] = useState(false);
-  const [condicionPago, setCondicionPago] = useState<CondicionPago>("efectivo");
+  const [entryMode, setEntryMode] = useGuardado<"code" | "manual">("reparaciones:entryMode", "code");
+  const [manDesc, setManDesc] = useGuardado("reparaciones:manDesc", "");
+  const [manQty, setManQty] = useGuardado("reparaciones:manQty", "1");
+  const [manPrice, setManPrice] = useGuardado("reparaciones:manPrice", "");
+  const [cart, setCart] = useGuardado<CartItem[]>("reparaciones:cart", []);
+  const [discIva, setDiscIva] = useGuardado("reparaciones:discIva", false);
+  const [desc10, setDesc10] = useGuardado("reparaciones:desc10", false);
+  const [condicionPago, setCondicionPago] = useGuardado<CondicionPago>("reparaciones:condicionPago", "efectivo");
   const [chequeModal, setChequeModal] = useState<{ tipo: "cheque" | "echeq" } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -251,7 +253,7 @@ export default function ReparacionesView({
         </div>
 
         <div className="mb-4 rounded-[var(--radius-app)] border border-border bg-surface p-3.5">
-          <div className="mb-2 flex gap-1 border-b border-border">
+          <div className="mb-2 flex items-end gap-1 border-b border-border">
             {(["code", "manual"] as const).map((m) => (
               <button
                 key={m}
@@ -261,6 +263,7 @@ export default function ReparacionesView({
                 {m === "code" ? "Repuestos por código" : "Mano de obra / manual"}
               </button>
             ))}
+           <BotonDescartar visible={cart.length > 0 || !!clienteNombre || !!clienteTelefono || !!manDesc || !!manPrice || discIva || desc10} que="esta reparación" className="mb-1 ml-auto" onDescartar={() => descartarBorrador("reparaciones")} />
           </div>
           {entryMode === "code" ? (
             <BuscadorArticulos onSelect={addToCart} />

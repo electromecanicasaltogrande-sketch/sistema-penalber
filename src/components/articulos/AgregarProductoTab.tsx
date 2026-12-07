@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import { createClient } from "@/lib/supabase/client";
 import { fromRow, type Articulo, type ArticuloRow } from "@/lib/articulos/types";
 
@@ -9,15 +11,15 @@ const FIELD =
 const LABEL = "text-xs font-semibold text-ink-soft";
 
 export default function AgregarProductoTab({ onCreado }: { onCreado: (a: Articulo) => void }) {
-  const [codigo, setCodigo] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [marca, setMarca] = useState("");
-  const [rubro, setRubro] = useState("");
-  const [costo, setCosto] = useState("");
-  const [iva, setIva] = useState("21");
-  const [minorista, setMinorista] = useState("");
-  const [mayorista, setMayorista] = useState("");
-  const [stock, setStock] = useState("0");
+  const [codigo, setCodigo] = useGuardado("agregar-producto:codigo", "");
+  const [descripcion, setDescripcion] = useGuardado("agregar-producto:descripcion", "");
+  const [marca, setMarca] = useGuardado("agregar-producto:marca", "");
+  const [rubro, setRubro] = useGuardado("agregar-producto:rubro", "");
+  const [costo, setCosto] = useGuardado("agregar-producto:costo", "");
+  const [iva, setIva] = useGuardado("agregar-producto:iva", "21");
+  const [minorista, setMinorista] = useGuardado("agregar-producto:minorista", "");
+  const [mayorista, setMayorista] = useGuardado("agregar-producto:mayorista", "");
+  const [stock, setStock] = useGuardado("agregar-producto:stock", "0");
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [saving, setSaving] = useState(false);
@@ -61,9 +63,18 @@ export default function AgregarProductoTab({ onCreado }: { onCreado: (a: Articul
 
   return (
     <div className="max-w-lg rounded-[var(--radius-app)] border border-border bg-surface p-5">
-      <p className="mb-3 text-sm text-ink-faint">
-        Para dar de alta puntual un producto comprado a otro proveedor, para probar.
-      </p>
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <p className="text-sm text-ink-faint">Para dar de alta puntual un producto comprado a otro proveedor, para probar.</p>
+        <BotonDescartar
+          visible={!!codigo || !!descripcion || !!marca || !!rubro || !!costo || !!minorista || !!mayorista || stock !== "0" || iva !== "21"}
+          que="este producto"
+          onDescartar={() => {
+            descartarBorrador("agregar-producto");
+            setError("");
+            setOk("");
+          }}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2 flex flex-col gap-1">
           <label className={LABEL}>Código</label>

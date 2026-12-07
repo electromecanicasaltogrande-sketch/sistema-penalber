@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import { createClient } from "@/lib/supabase/client";
 import FechaInput from "@/components/ui/FechaInput";
 import { money } from "@/lib/format";
@@ -35,23 +37,23 @@ export default function FacturasCompraTab({
   const [estado, setEstado] = useState<"pendientes" | "pagadas" | "todas">("pendientes");
   const [filtroDesde, setFiltroDesde] = useState("");
   const [filtroHasta, setFiltroHasta] = useState("");
-  const [proveedorId, setProveedorId] = useState("");
-  const [proveedorSearch, setProveedorSearch] = useState("");
+  const [proveedorId, setProveedorId] = useGuardado("factura-compra:proveedorId", "");
+  const [proveedorSearch, setProveedorSearch] = useGuardado("factura-compra:proveedorSearch", "");
   const [showNuevoProveedor, setShowNuevoProveedor] = useState(false);
 
-  const [tipoComprobante, setTipoComprobante] = useState("Factura A");
-  const [empresaIdx, setEmpresaIdx] = useState(0);
-  const [puntoVenta, setPuntoVenta] = useState("");
-  const [numero, setNumero] = useState("");
-  const [fechaLlegada, setFechaLlegada] = useState("");
+  const [tipoComprobante, setTipoComprobante] = useGuardado("factura-compra:tipoComprobante", "Factura A");
+  const [empresaIdx, setEmpresaIdx] = useGuardado("factura-compra:empresaIdx", 0);
+  const [puntoVenta, setPuntoVenta] = useGuardado("factura-compra:puntoVenta", "");
+  const [numero, setNumero] = useGuardado("factura-compra:numero", "");
+  const [fechaLlegada, setFechaLlegada] = useGuardado("factura-compra:fechaLlegada", "");
   const [fechaFactura, setFechaFactura] = useState(() => new Date().toISOString().slice(0, 10));
-  const [neto, setNeto] = useState("");
-  const [iva, setIva] = useState("");
-  const [otros, setOtros] = useState("");
+  const [neto, setNeto] = useGuardado("factura-compra:neto", "");
+  const [iva, setIva] = useGuardado("factura-compra:iva", "");
+  const [otros, setOtros] = useGuardado("factura-compra:otros", "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [recepcion, setRecepcion] = useState<{ facturaId: string; iniciales?: ItemRecepcion[] } | null>(null);
-  const [itemsLeidos, setItemsLeidos] = useState<ItemRecepcion[]>([]);
+  const [itemsLeidos, setItemsLeidos] = useGuardado<ItemRecepcion[]>("factura-compra:itemsLeidos", []);
   const [avisoIA, setAvisoIA] = useState<{ texto: string; alerta: boolean } | null>(null);
   const [proveedorSugerido, setProveedorSugerido] = useState<{ razonSocial: string; cuit: string } | null>(null);
 
@@ -251,7 +253,18 @@ export default function FacturasCompraTab({
       </div>
 
       <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
-        <p className="mb-3 text-sm font-semibold text-ink">Nueva factura de compra</p>
+        <div className="mb-3 flex min-h-[32px] items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-ink">Nueva factura de compra</p>
+          <BotonDescartar
+            visible={!!proveedorId || !!puntoVenta || !!numero || !!fechaLlegada || !!neto || !!iva || !!otros || itemsLeidos.length > 0}
+            que="esta factura"
+            onDescartar={() => {
+              descartarBorrador("factura-compra");
+              setAvisoIA(null);
+              setError("");
+            }}
+          />
+        </div>
 
         <div className="flex flex-col gap-3">
           <LeerFacturaFoto onLeida={aplicarLectura} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useGuardado } from "@/lib/borrador";
 import type { Articulo } from "@/lib/articulos/types";
 import ArticulosView from "./ArticulosView";
 import AgregarProductoTab from "./AgregarProductoTab";
@@ -18,7 +19,7 @@ export default function ArticulosSecciones({
   initialTotal: number;
   esAdmin: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>("articulos");
+  const [tab, setTab] = useGuardado<Tab>("articulos:pestaña", "articulos");
 
   // El mostrador solo consulta: no ve las pestañas para cargar o importar artículos.
   if (!esAdmin) return <ArticulosView initialArticulos={initialArticulos} initialTotal={initialTotal} puedeEditar={false} />;

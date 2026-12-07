@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useGuardado } from "@/lib/borrador";
 import type { FacturaCompra, Proveedor } from "@/lib/proveedores/types";
 import FacturasCompraTab from "./FacturasCompraTab";
 import ReportePagosTab from "./ReportePagosTab";
@@ -15,7 +16,7 @@ export default function ProveedoresView({
   initialProveedores: Proveedor[];
   initialFacturas: FacturaCompra[];
 }) {
-  const [tab, setTab] = useState<Tab>("proveedores");
+  const [tab, setTab] = useGuardado<Tab>("proveedores:pestaña", "proveedores");
   const [proveedores, setProveedores] = useState(initialProveedores);
   const [facturas, setFacturas] = useState(initialFacturas);
 

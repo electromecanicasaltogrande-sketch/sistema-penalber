@@ -1,9 +1,11 @@
 "use client";
 
 import FechaInput from "@/components/ui/FechaInput";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import Cantidad from "@/components/ui/Cantidad";
 import { BotonQuitar, Interruptor } from "@/components/ui/Controles";
-import { BotonRedondearItem, RedondearTotal, usePasoRedondeo } from "@/components/ui/Redondeo";
+import { BotonRedondearItem, PASO_REDONDEO, RedondearTotal } from "@/components/ui/Redondeo";
 import { descuento10, precioCobrado, r2, redondearItem, redondearTotal } from "@/lib/redondeo";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -34,7 +36,7 @@ export default function PresupuestosView({
   initialPresupuestos: PresupuestoVenta[];
 }) {
   const router = useRouter();
-  const [topTab, setTopTab] = useState<TopTab>("nuevo");
+  const [topTab, setTopTab] = useGuardado<TopTab>("presupuestos:topTab", "nuevo");
   const [subTab, setSubTab] = useState<SubTab>("datos");
 
   const [clientes] = useState(initialClientes);
@@ -42,17 +44,16 @@ export default function PresupuestosView({
   const [config, setConfig] = useState(initialConfig);
 
   const [clienteSearch, setClienteSearch] = useState("");
-  const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
-  const [lista, setLista] = useState<"minorista" | "mayorista">("minorista");
+  const [selectedCliente, setSelectedCliente] = useGuardado<Cliente | null>("presupuestos:selectedCliente", null);
+  const [lista, setLista] = useGuardado<"minorista" | "mayorista">("presupuestos:lista", "minorista");
 
-  const [entryMode, setEntryMode] = useState<"code" | "manual">("code");
-  const [manDesc, setManDesc] = useState("");
-  const [manQty, setManQty] = useState("1");
-  const [manPrice, setManPrice] = useState("");
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [discIva, setDiscIva] = useState(false);
-  const [desc10, setDesc10] = useState(false);
-  const [pasoRedondeo, setPasoRedondeo] = usePasoRedondeo();
+  const [entryMode, setEntryMode] = useGuardado<"code" | "manual">("presupuestos:entryMode", "code");
+  const [manDesc, setManDesc] = useGuardado("presupuestos:manDesc", "");
+  const [manQty, setManQty] = useGuardado("presupuestos:manQty", "1");
+  const [manPrice, setManPrice] = useGuardado("presupuestos:manPrice", "");
+  const [cart, setCart] = useGuardado<CartItem[]>("presupuestos:cart", []);
+  const [discIva, setDiscIva] = useGuardado("presupuestos:discIva", false);
+  const [desc10, setDesc10] = useGuardado("presupuestos:desc10", false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [printDoc, setPrintDoc] = useState<PresupuestoPrintData | null>(null);
@@ -307,7 +308,7 @@ export default function PresupuestosView({
                 </div>
 
                 <div className="mb-3 rounded-[var(--radius-app)] border border-border bg-surface p-3.5">
-                  <div className="mb-2 flex gap-1 border-b border-border">
+                  <div className="mb-2 flex items-end gap-1 border-b border-border">
                     {(["code", "manual"] as const).map((m) => (
                       <button
                         key={m}
@@ -319,6 +320,7 @@ export default function PresupuestosView({
                         {m === "code" ? "Por código" : "Manual"}
                       </button>
                     ))}
+                   <BotonDescartar visible={cart.length > 0 || !!selectedCliente || !!manDesc || !!manPrice || discIva || desc10} que="este presupuesto" className="mb-1 ml-auto" onDescartar={() => descartarBorrador("presupuestos")} />
                   </div>
                   {entryMode === "code" ? (
                     <BuscadorArticulos onSelect={addToCart} mostrarPrecio={lista} mostrarStock={false} />
@@ -363,8 +365,8 @@ export default function PresupuestosView({
                             {discIva && <span className="block text-[11px] text-success">sin IVA {money(cobrado(c))}</span>}
                             <BotonRedondearItem
                               precio={cobrado(c)}
-                              paso={pasoRedondeo}
-                              onClick={() => setCart((prev) => prev.map((x, idx) => (idx === i ? redondearItem(x, opciones, pasoRedondeo) : x)))}
+                             
+                              onClick={() => setCart((prev) => prev.map((x, idx) => (idx === i ? redondearItem(x, opciones, PASO_REDONDEO) : x)))}
                             />
                           </td>
                           <td className="px-2.5 py-2 font-mono text-xs">{money(cobrado(c) * c.cantidad)}</td>
@@ -414,9 +416,7 @@ export default function PresupuestosView({
                 </div>
                 <RedondearTotal
                   total={total}
-                  paso={pasoRedondeo}
-                  onPaso={setPasoRedondeo}
-                  onRedondear={() => setCart((prev) => redondearTotal(prev, opciones, pasoRedondeo))}
+                  onRedondear={() => setCart((prev) => redondearTotal(prev, opciones, PASO_REDONDEO))}
                 />
                 {error && <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</p>}
                 <button

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useGuardado } from "@/lib/borrador";
 import { createClient } from "@/lib/supabase/client";
 import { clienteFromRow, type Cliente, type ClienteRow } from "@/lib/clientes/types";
 import NuevoClienteModal from "./NuevoClienteModal";
@@ -8,8 +9,8 @@ import ClienteFicha from "./ClienteFicha";
 
 export default function ClientesView({ initialClientes }: { initialClientes: Cliente[] }) {
   const [clientes, setClientes] = useState(initialClientes);
-  const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(initialClientes[0]?.id ?? null);
+  const [search, setSearch] = useGuardado("clientes:buscar", "");
+  const [selectedId, setSelectedId] = useGuardado<string | null>("clientes:elegido", initialClientes[0]?.id ?? null);
   const [showNew, setShowNew] = useState(false);
 
   useEffect(() => {

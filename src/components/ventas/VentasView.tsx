@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Cantidad from "@/components/ui/Cantidad";
 import { BotonQuitar, Interruptor } from "@/components/ui/Controles";
-import { BotonRedondearItem, RedondearTotal, usePasoRedondeo } from "@/components/ui/Redondeo";
+import { BotonRedondearItem, PASO_REDONDEO, RedondearTotal } from "@/components/ui/Redondeo";
 import { descuento10, redondearItem, redondearTotal } from "@/lib/redondeo";
 import { useSearchParams } from "next/navigation";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import { createClient } from "@/lib/supabase/client";
 import { buscarArticulosPorCodigos } from "@/lib/articulos/search";
 import type { Articulo } from "@/lib/articulos/types";
@@ -39,28 +41,27 @@ export default function VentasView({
   initialClientes: Cliente[];
 }) {
   const [clientes, setClientes] = useState(initialClientes);
-  const [datosManuales, setDatosManuales] = useState<DatosManuales | null>(null);
+  const [datosManuales, setDatosManuales] = useGuardado<DatosManuales | null>("ventas:datosManuales", null);
   const [showManualCliente, setShowManualCliente] = useState(false);
 
-  const [entryMode, setEntryMode] = useState<"code" | "manual">("code");
+  const [entryMode, setEntryMode] = useGuardado<"code" | "manual">("ventas:modo", "code");
 
-  const [manDesc, setManDesc] = useState("");
-  const [manQty, setManQty] = useState("1");
-  const [manPrice, setManPrice] = useState("");
+  const [manDesc, setManDesc] = useGuardado("ventas:manDesc", "");
+  const [manQty, setManQty] = useGuardado("ventas:manQty", "1");
+  const [manPrice, setManPrice] = useGuardado("ventas:manPrice", "");
 
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [discIva, setDiscIva] = useState(false);
-  const [desc10, setDesc10] = useState(false);
-  const [pasoRedondeo, setPasoRedondeo] = usePasoRedondeo();
+  const [cart, setCart] = useGuardado<CartItem[]>("ventas:cart", []);
+  const [discIva, setDiscIva] = useGuardado("ventas:sinIva", false);
+  const [desc10, setDesc10] = useGuardado("ventas:desc10", false);
 
   const [clienteSearch, setClienteSearch] = useState("");
-  const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
-  const [dni, setDni] = useState("");
+  const [selectedCliente, setSelectedCliente] = useGuardado<Cliente | null>("ventas:cliente", null);
+  const [dni, setDni] = useGuardado("ventas:dni", "");
 
-  const [empresaIdx, setEmpresaIdx] = useState(0);
-  const [docType, setDocTypeState] = useState<DocType>("factura_b");
-  const [condicionPago, setCondicionPago] = useState<CondicionPago>("efectivo");
-  const [ncRef, setNcRef] = useState("");
+  const [empresaIdx, setEmpresaIdx] = useGuardado("ventas:empresa", 0);
+  const [docType, setDocTypeState] = useGuardado<DocType>("ventas:docType", "factura_b");
+  const [condicionPago, setCondicionPago] = useGuardado<CondicionPago>("ventas:pago", "efectivo");
+  const [ncRef, setNcRef] = useGuardado("ventas:ncRef", "");
   const [ncOptions, setNcOptions] = useState<{ numero: string; total: number }[]>([]);
 
   const [chequeModal, setChequeModal] = useState<{ tipo: "cheque" | "echeq" } | null>(null);
@@ -109,6 +110,14 @@ export default function VentasView({
   }, [searchParams]);
 
   const isConsumidorFinal = selectedCliente?.esConsumidorFinal ?? true;
+  const hayVentaEnCurso =
+    cart.length > 0 || !!selectedCliente || !!datosManuales || !!dni || !!manDesc || !!manPrice || discIva || desc10 || !!ncRef;
+
+  // Si se volvió a la pantalla con una nota de crédito a medio hacer, recargar las facturas para elegir
+  useEffect(() => {
+    if ((docType === "nc_a" || docType === "nc_b") && ncOptions.length === 0) loadNcOptions(selectedCliente);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docType, selectedCliente?.id]);
   const isNC = docType === "nc_a" || docType === "nc_b";
   const info = DOC_LABELS[docType];
 
@@ -256,10 +265,10 @@ export default function VentasView({
   }
   // Redondeo para arriba: de un artículo o del total (ajusta los precios de los artículos)
   function redondearLinea(idx: number) {
-    setCart((prev) => prev.map((c, i) => (i === idx ? redondearItem(c, { sinIva: discIva, desc10 }, pasoRedondeo) : c)));
+    setCart((prev) => prev.map((c, i) => (i === idx ? redondearItem(c, { sinIva: discIva, desc10 }, PASO_REDONDEO) : c)));
   }
   function redondearCuenta() {
-    setCart((prev) => redondearTotal(prev, { sinIva: discIva, desc10 }, pasoRedondeo));
+    setCart((prev) => redondearTotal(prev, { sinIva: discIva, desc10 }, PASO_REDONDEO));
   }
   function removeLine(idx: number) {
     setCart((prev) => prev.filter((_, i) => i !== idx));
@@ -488,7 +497,7 @@ export default function VentasView({
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.5fr_1fr]">
       <div>
         <div className="mb-4 rounded-[var(--radius-app)] border border-border bg-surface p-4">
-          <div className="mb-3 flex gap-1 border-b border-border">
+          <div className="mb-3 flex items-end gap-1 border-b border-border">
             {(["code", "manual"] as const).map((m) => (
               <button
                 key={m}
@@ -500,6 +509,16 @@ export default function VentasView({
                 {m === "code" ? "Por código" : "Manual (nombre + precio)"}
               </button>
             ))}
+            <BotonDescartar
+              visible={hayVentaEnCurso}
+              que="esta venta"
+              className="mb-1.5 ml-auto"
+              onDescartar={() => {
+                descartarBorrador("ventas");
+                setError("");
+                setClienteSearch("");
+              }}
+            />
           </div>
 
           {entryMode === "code" ? (
@@ -561,7 +580,7 @@ export default function VentasView({
                   </div>
                 </div>
                 <div className="flex justify-end">
-                  <BotonRedondearItem precio={discIva ? sinIva(c) : c.precio} paso={pasoRedondeo} onClick={() => redondearLinea(i)} />
+                  <BotonRedondearItem precio={discIva ? sinIva(c) : c.precio} onClick={() => redondearLinea(i)} />
                 </div>
                 <div className="mt-1.5 flex justify-between text-xs">
                   <span className={discIva ? "text-success" : "text-ink-faint"}>
@@ -605,7 +624,7 @@ export default function VentasView({
                     {discIva && (
                       <span className="mt-0.5 block font-mono text-[11px] text-success">sin IVA {money(sinIva(c))}</span>
                     )}
-                    <BotonRedondearItem precio={discIva ? sinIva(c) : c.precio} paso={pasoRedondeo} onClick={() => redondearLinea(i)} />
+                    <BotonRedondearItem precio={discIva ? sinIva(c) : c.precio} onClick={() => redondearLinea(i)} />
                   </td>
                   <td className="px-2.5 py-2 font-mono text-xs">
                     {discIva ? <span className="text-danger">−{money((c.precio - sinIva(c)) * c.cantidad)}</span> : `${c.iva}%`}
@@ -845,7 +864,7 @@ export default function VentasView({
             <span className="font-mono">{money(total)}</span>
           </div>
 
-          <RedondearTotal total={total} paso={pasoRedondeo} onPaso={setPasoRedondeo} onRedondear={redondearCuenta} />
+          <RedondearTotal total={total} onRedondear={redondearCuenta} />
 
           <button
             onClick={confirmarVenta}

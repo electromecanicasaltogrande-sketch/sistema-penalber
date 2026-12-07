@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useGuardado, descartarBorrador } from "@/lib/borrador";
+import BotonDescartar from "@/components/ui/BotonDescartar";
 import Cantidad from "@/components/ui/Cantidad";
 import { Interruptor } from "@/components/ui/Controles";
 import { createClient } from "@/lib/supabase/client";
@@ -39,18 +41,18 @@ export default function DevolucionesView({
   const [historial, setHistorial] = useState(initialDevoluciones);
 
   const [clienteSearch, setClienteSearch] = useState("");
-  const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
-  const [condicion, setCondicion] = useState<Condicion>("efectivo");
-  const [empresaIdx, setEmpresaIdx] = useState(0);
-  const [facturaNumero, setFacturaNumero] = useState("");
+  const [selectedCliente, setSelectedCliente] = useGuardado<Cliente | null>("devoluciones:selectedCliente", null);
+  const [condicion, setCondicion] = useGuardado<Condicion>("devoluciones:condicion", "efectivo");
+  const [empresaIdx, setEmpresaIdx] = useGuardado("devoluciones:empresaIdx", 0);
+  const [facturaNumero, setFacturaNumero] = useGuardado("devoluciones:facturaNumero", "");
   const [facturasCliente, setFacturasCliente] = useState<{ numero: string; total: number }[]>([]);
-  const [esCambio, setEsCambio] = useState(false);
+  const [esCambio, setEsCambio] = useGuardado("devoluciones:esCambio", false);
 
-  const [devArt, setDevArt] = useState<Articulo | null>(null);
-  const [devCantidad, setDevCantidad] = useState("1");
+  const [devArt, setDevArt] = useGuardado<Articulo | null>("devoluciones:devArt", null);
+  const [devCantidad, setDevCantidad] = useGuardado("devoluciones:devCantidad", "1");
 
-  const [nuevoArt, setNuevoArt] = useState<Articulo | null>(null);
-  const [nuevoCantidad, setNuevoCantidad] = useState("1");
+  const [nuevoArt, setNuevoArt] = useGuardado<Articulo | null>("devoluciones:nuevoArt", null);
+  const [nuevoCantidad, setNuevoCantidad] = useGuardado("devoluciones:nuevoCantidad", "1");
 
   const [buscarHist, setBuscarHist] = useState("");
   const [saving, setSaving] = useState(false);
@@ -213,7 +215,18 @@ export default function DevolucionesView({
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
       <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
         <div className="mb-3 relative">
-          <label className={LABEL}>Cliente</label>
+          <div className="flex min-h-[32px] items-center justify-between gap-2">
+            <label className={LABEL}>Cliente</label>
+            <BotonDescartar
+              visible={!!selectedCliente || !!devArt || !!nuevoArt || esCambio || !!facturaNumero}
+              que="esta devolución"
+              onDescartar={() => {
+                descartarBorrador("devoluciones");
+                setError("");
+                setOk("");
+              }}
+            />
+          </div>
           {selectedCliente ? (
             <div className="mt-1 flex items-center justify-between rounded-lg bg-bg px-3 py-2 text-sm">
               <span>{selectedCliente.razonSocial}</span>
