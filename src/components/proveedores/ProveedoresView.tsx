@@ -4,11 +4,9 @@ import { useState } from "react";
 import type { FacturaCompra, Proveedor } from "@/lib/proveedores/types";
 import FacturasCompraTab from "./FacturasCompraTab";
 import ReportePagosTab from "./ReportePagosTab";
-import AgregarProductoTab from "./AgregarProductoTab";
-import ImportarExcelTab from "./ImportarExcelTab";
 import ProveedoresDetalleTab from "./ProveedoresDetalleTab";
 
-type Tab = "proveedores" | "facturas" | "reporte" | "agregar" | "importar";
+type Tab = "proveedores" | "facturas" | "reporte";
 
 export default function ProveedoresView({
   initialProveedores,
@@ -29,8 +27,6 @@ export default function ProveedoresView({
             ["proveedores", "Proveedores"],
             ["facturas", "Facturas de compra"],
             ["reporte", "Reporte / Pagos"],
-            ["agregar", "Agregar producto"],
-            ["importar", "Importar Excel"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button
@@ -68,8 +64,6 @@ export default function ProveedoresView({
           onFacturaUpdated={(f) => setFacturas((prev) => prev.map((x) => (x.id === f.id ? f : x)))}
         />
       )}
-      {tab === "agregar" && <AgregarProductoTab onCreado={() => {}} />}
-      {tab === "importar" && <ImportarExcelTab />}
     </div>
   );
 }
