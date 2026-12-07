@@ -12,11 +12,16 @@ type Tab = "articulos" | "agregar" | "importar";
 export default function ArticulosSecciones({
   initialArticulos,
   initialTotal,
+  esAdmin,
 }: {
   initialArticulos: Articulo[];
   initialTotal: number;
+  esAdmin: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("articulos");
+
+  // El mostrador solo consulta: no ve las pestañas para cargar o importar artículos.
+  if (!esAdmin) return <ArticulosView initialArticulos={initialArticulos} initialTotal={initialTotal} puedeEditar={false} />;
 
   return (
     <div>
@@ -42,7 +47,7 @@ export default function ArticulosSecciones({
 
       {/* El listado queda montado para no perder búsqueda y filtros al cambiar de pestaña. */}
       <div className={tab === "articulos" ? "" : "hidden"}>
-        <ArticulosView initialArticulos={initialArticulos} initialTotal={initialTotal} />
+        <ArticulosView initialArticulos={initialArticulos} initialTotal={initialTotal} puedeEditar />
       </div>
       {tab === "agregar" && <AgregarProductoTab onCreado={() => {}} />}
       {tab === "importar" && <ImportarExcelTab />}

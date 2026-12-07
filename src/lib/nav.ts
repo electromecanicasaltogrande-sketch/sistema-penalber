@@ -15,7 +15,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Principal",
     items: [
-      { href: "/", label: "Dashboard" },
+      { href: "/", label: "Dashboard", adminOnly: true },
       { href: "/ventas", label: "Ventas" },
       { href: "/presupuestos", label: "Presupuestos" },
     ],

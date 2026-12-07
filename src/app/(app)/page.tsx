@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { chequeFromRow, type ChequeRow } from "@/lib/cheques/types";
 import { traerTodo } from "@/lib/supabase/traerTodo";
+import { redirect } from "next/navigation";
 import { getUsuarioActual } from "@/lib/auth/getUsuarioActual";
 import DashboardView, { type VentaDash, type DeudaProveedor } from "@/components/dashboard/DashboardView";
 
@@ -13,6 +14,10 @@ interface FacturaPendienteRow {
 }
 
 export default async function DashboardPage() {
+  // El mostrador no ve los totales de venta: entra directo a Ventas.
+  const { perfil: usuario } = await getUsuarioActual();
+  if (usuario?.rol !== "admin") redirect("/ventas");
+
   const supabase = await createClient();
 
   const desde = new Date();

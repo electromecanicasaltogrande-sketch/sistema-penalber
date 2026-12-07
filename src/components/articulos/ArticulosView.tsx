@@ -26,9 +26,11 @@ const TAMANO_PAGINA = 50;
 export default function ArticulosView({
   initialArticulos,
   initialTotal,
+  puedeEditar,
 }: {
   initialArticulos: Articulo[];
   initialTotal: number;
+  puedeEditar: boolean;
 }) {
   const [articulos, setArticulos] = useState(initialArticulos);
   const [total, setTotal] = useState(initialTotal);
@@ -199,12 +201,14 @@ export default function ArticulosView({
           🖨 Imprimir seleccionados ({selected.length})
         </button>
 
+        {puedeEditar && (
         <button
           onClick={() => setModal({ mode: "new" })}
           className="rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark"
         >
           + Nuevo artículo
         </button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-[var(--radius-app)] border border-border bg-surface">
@@ -228,7 +232,7 @@ export default function ArticulosView({
               <th className="cursor-pointer px-2.5 py-2" onClick={() => toggleSort("stock")}>
                 Stock {sortField === "stock" ? (sortDir === 1 ? "▲" : "▼") : ""}
               </th>
-              <th className="px-2.5 py-2"></th>
+              {puedeEditar && <th className="px-2.5 py-2"></th>}
             </tr>
           </thead>
           <tbody>
@@ -265,6 +269,7 @@ export default function ArticulosView({
                     {a.stock} u.
                   </span>
                 </td>
+                {puedeEditar && (
                 <td className="px-2.5 py-2.5">
                   <button
                     onClick={() => setModal({ mode: "edit", articulo: a })}
@@ -273,6 +278,7 @@ export default function ArticulosView({
                     Editar
                   </button>
                 </td>
+                )}
               </tr>
             ))}
           </tbody>
