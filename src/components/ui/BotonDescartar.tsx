@@ -33,7 +33,7 @@ export default function BotonDescartar({
         type="button"
         onClick={() => setPreguntando(true)}
         title={`Descartar ${que}`}
-        className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-medium text-ink-soft transition-[color,border-color,transform] duration-150 hover:border-danger hover:text-danger active:scale-[0.96] ${className}`}
+        className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-danger px-3 text-xs font-semibold text-white shadow-sm transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.96] ${className}`}
       >
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
           <path d="M6 6l12 12M18 6L6 18" />
