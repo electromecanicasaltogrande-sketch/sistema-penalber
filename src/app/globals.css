@@ -248,3 +248,24 @@ body {
   height: 280mm;
   overflow: hidden;
 }
+
+/* Escáner de cámara */
+.escaner-caja {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+}
+.escaner-caja.escaner-ok {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), inset 0 0 0 4px var(--color-success, #1e5b45);
+  transform: scale(0.98);
+}
+.escaner-linea {
+  top: 12%;
+  box-shadow: 0 0 12px 2px rgba(232, 185, 49, 0.7);
+  animation: escaner-barrido 1.6s ease-in-out infinite alternate;
+}
+@keyframes escaner-barrido {
+  from { top: 12%; }
+  to { top: 88%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .escaner-linea { animation: none; top: 50%; }
+}
