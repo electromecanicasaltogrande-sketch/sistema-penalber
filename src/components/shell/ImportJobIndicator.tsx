@@ -9,7 +9,7 @@ export default function ImportJobIndicator() {
   if (jobs.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex w-72 flex-col gap-2.5">
+    <div className="fixed bottom-24 right-4 z-[60] flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2.5">
       {jobs.map((job) => (
         <JobCard key={job.id} job={job} onClose={() => cerrar(job.id)} />
       ))}

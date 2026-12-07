@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Cantidad from "@/components/ui/Cantidad";
+import { Interruptor } from "@/components/ui/Controles";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import { EMPRESAS } from "@/lib/empresas";
@@ -252,7 +254,7 @@ export default function DevolucionesView({
         </div>
 
         {condicion === "facturado" && (
-          <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
               <label className={LABEL}>Factura a la que corresponde</label>
               <select value={facturaNumero} onChange={(e) => setFacturaNumero(e.target.value)} className={`${FIELD} mt-1`}>
@@ -290,29 +292,23 @@ export default function DevolucionesView({
           </div>
         )}
 
-        <label className="mb-3 flex items-center gap-2 text-sm text-ink-soft">
-          <input type="checkbox" checked={esCambio} onChange={(e) => setEsCambio(e.target.checked)} />
-          Es un cambio por otro producto
-        </label>
+        <div className="mb-3">
+          <Interruptor activo={esCambio} onChange={setEsCambio} texto="Es un cambio por otro producto" />
+        </div>
 
         <div className="mb-3 rounded-lg border border-border p-3">
           <p className="mb-1.5 text-xs font-semibold text-ink-soft">Artículo devuelto</p>
           {devArt ? (
-            <div className="flex items-center justify-between text-xs text-ink-faint">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-faint">
               <span>
                 <b className="text-ink">{devArt.descripcion}</b> · {devArt.marca} · {money(devArt.precioMinorista)} c/u · stock actual {devArt.stock}
               </span>
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1.5 text-ink-soft">
+                <div className="flex items-center gap-1.5 text-ink-soft">
                   Cant.
-                  <input
-                    type="number"
-                    value={devCantidad}
-                    onChange={(e) => setDevCantidad(e.target.value)}
-                    className="w-16 rounded border border-border px-1.5 py-1 text-right font-mono"
-                  />
-                </label>
-                <button onClick={() => setDevArt(null)} className="font-medium text-danger">
+                  <Cantidad value={devCantidad} onChange={(n) => setDevCantidad(String(n))} size="sm" />
+                </div>
+                <button onClick={() => setDevArt(null)} className="min-h-[36px] rounded-full px-2 font-medium text-danger hover:bg-danger/10">
                   Quitar
                 </button>
               </div>
@@ -326,21 +322,16 @@ export default function DevolucionesView({
           <div className="mb-3 rounded-lg border border-border p-3">
             <p className="mb-1.5 text-xs font-semibold text-ink-soft">Artículo nuevo (que se lleva)</p>
             {nuevoArt ? (
-              <div className="flex items-center justify-between text-xs text-ink-faint">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-faint">
                 <span>
                   <b className="text-ink">{nuevoArt.descripcion}</b> · {nuevoArt.marca} · {money(nuevoArt.precioMinorista)} c/u
                 </span>
                 <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1.5 text-ink-soft">
+                  <div className="flex items-center gap-1.5 text-ink-soft">
                     Cant.
-                    <input
-                      type="number"
-                      value={nuevoCantidad}
-                      onChange={(e) => setNuevoCantidad(e.target.value)}
-                      className="w-16 rounded border border-border px-1.5 py-1 text-right font-mono"
-                    />
-                  </label>
-                  <button onClick={() => setNuevoArt(null)} className="font-medium text-danger">
+                    <Cantidad value={nuevoCantidad} onChange={(n) => setNuevoCantidad(String(n))} size="sm" />
+                  </div>
+                  <button onClick={() => setNuevoArt(null)} className="min-h-[36px] rounded-full px-2 font-medium text-danger hover:bg-danger/10">
                     Quitar
                   </button>
                 </div>

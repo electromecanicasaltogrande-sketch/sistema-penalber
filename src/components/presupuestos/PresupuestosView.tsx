@@ -1,6 +1,8 @@
 "use client";
 
 import FechaInput from "@/components/ui/FechaInput";
+import Cantidad from "@/components/ui/Cantidad";
+import { BotonQuitar } from "@/components/ui/Controles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -243,7 +245,7 @@ export default function PresupuestosView({
           {subTab === "datos" && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
               <div>
-                <div className="mb-3 grid grid-cols-2 gap-2.5">
+                <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className="relative">
                     <label className={LABEL}>Cliente</label>
                     {selectedCliente ? (
@@ -306,11 +308,11 @@ export default function PresupuestosView({
                   {entryMode === "code" ? (
                     <BuscadorArticulos onSelect={addToCart} mostrarPrecio={lista} mostrarStock={false} />
                   ) : (
-                    <div className="flex gap-2">
-                      <input value={manDesc} onChange={(e) => setManDesc(e.target.value)} placeholder="Descripción" className={`${FIELD_BASE} flex-1`} />
-                      <input type="number" value={manQty} onChange={(e) => setManQty(e.target.value)} className={`${FIELD_BASE} w-16`} />
-                      <input type="number" value={manPrice} onChange={(e) => setManPrice(e.target.value)} placeholder="Precio" className={`${FIELD_BASE} w-28`} />
-                      <button onClick={addManual} className="whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-white">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input value={manDesc} onChange={(e) => setManDesc(e.target.value)} placeholder="Descripción" className={`${FIELD_BASE} min-w-0 basis-full sm:basis-0 sm:flex-1`} />
+                      <Cantidad value={manQty} onChange={(n) => setManQty(String(n))} />
+                      <input type="number" inputMode="decimal" value={manPrice} onChange={(e) => setManPrice(e.target.value)} placeholder="Precio" className={`${FIELD_BASE} w-28 min-w-0 flex-1 sm:flex-none`} />
+                      <button onClick={addManual} className="min-h-[44px] whitespace-nowrap rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
                         Agregar
                       </button>
                     </div>
@@ -334,13 +336,17 @@ export default function PresupuestosView({
                         <tr key={i} className="border-b border-border last:border-none">
                           <td className="px-2.5 py-2 font-mono text-xs">{c.codigo ?? "—"}</td>
                           <td className="px-2.5 py-2">{c.descripcion}</td>
-                          <td className="px-2.5 py-2">{c.cantidad}</td>
+                          <td className="px-2.5 py-2">
+                  <Cantidad
+                    value={c.cantidad}
+                    size="sm"
+                    onChange={(n) => setCart((prev) => prev.map((x, idx) => (idx === i ? { ...x, cantidad: n } : x)))}
+                  />
+                </td>
                           <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio)}</td>
                           <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio * c.cantidad)}</td>
                           <td className="px-2.5 py-2">
-                            <button onClick={() => setCart((prev) => prev.filter((_, idx) => idx !== i))} className="text-xs font-medium text-danger">
-                              Quitar
-                            </button>
+                            <BotonQuitar onClick={() => setCart((prev) => prev.filter((_, idx) => idx !== i))} />
                           </td>
                         </tr>
                       ))}
@@ -419,8 +425,8 @@ export default function PresupuestosView({
       {topTab === "historial" && (
         <div>
           <div className="mb-4 flex flex-wrap items-center gap-2.5">
-            <input value={histCliente} onChange={(e) => setHistCliente(e.target.value)} placeholder="Cliente…" className={`${FIELD} max-w-[200px]`} />
-            <input value={histNumero} onChange={(e) => setHistNumero(e.target.value)} placeholder="N° presupuesto…" className={`${FIELD} max-w-[160px]`} />
+            <input value={histCliente} onChange={(e) => setHistCliente(e.target.value)} placeholder="Cliente…" className={`${FIELD} w-full sm:max-w-[200px]`} />
+            <input value={histNumero} onChange={(e) => setHistNumero(e.target.value)} placeholder="N° presupuesto…" className={`${FIELD} w-full sm:max-w-[160px]`} />
             <FechaInput value={histDesde} onChange={setHistDesde} className={FIELD} />
             <span className="text-xs text-ink-faint">a</span>
             <FechaInput value={histHasta} onChange={setHistHasta} className={FIELD} />

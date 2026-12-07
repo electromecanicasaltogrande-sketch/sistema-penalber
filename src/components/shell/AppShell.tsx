@@ -6,6 +6,7 @@ import { ImportJobProvider } from "@/lib/import/ImportJobContext";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import ImportJobIndicator from "./ImportJobIndicator";
+import Calculadora from "@/components/ui/Calculadora";
 
 export default function AppShell({
   rol,
@@ -20,14 +21,15 @@ export default function AppShell({
 
   return (
     <ImportJobProvider>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-dvh">
         <Sidebar rol={rol} open={mobileOpen} onClose={() => setMobileOpen(false)} />
         <div className="min-w-0 flex-1">
           <Topbar nombre={nombre} onMenuClick={() => setMobileOpen(true)} />
-          <main className="px-3.5 py-4 pb-16 sm:px-5 lg:px-7 lg:py-6">{children}</main>
+          <main className="px-3 py-3 pb-24 sm:px-5 sm:py-4 lg:px-7 lg:py-6">{children}</main>
         </div>
       </div>
       <ImportJobIndicator />
+      <Calculadora />
     </ImportJobProvider>
   );
 }

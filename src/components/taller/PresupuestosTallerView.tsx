@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Cantidad from "@/components/ui/Cantidad";
+import { BotonQuitar } from "@/components/ui/Controles";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
 import type { Articulo } from "@/lib/articulos/types";
@@ -169,7 +171,7 @@ export default function PresupuestosTallerView({
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div>
-        <div className="mb-4 grid grid-cols-2 gap-2.5">
+        <div className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="relative">
             <input
               value={clienteNombre}
@@ -216,11 +218,11 @@ export default function PresupuestosTallerView({
           {entryMode === "code" ? (
             <BuscadorArticulos onSelect={addToCart} />
           ) : (
-            <div className="flex gap-2">
-              <input value={manDesc} onChange={(e) => setManDesc(e.target.value)} placeholder="Descripción" className={`${FIELD_BASE} flex-1`} />
-              <input type="number" value={manQty} onChange={(e) => setManQty(e.target.value)} className={`${FIELD_BASE} w-16`} />
-              <input type="number" value={manPrice} onChange={(e) => setManPrice(e.target.value)} placeholder="Precio" className={`${FIELD_BASE} w-28`} />
-              <button onClick={addManual} className="whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <input value={manDesc} onChange={(e) => setManDesc(e.target.value)} placeholder="Descripción" className={`${FIELD_BASE} min-w-0 basis-full sm:basis-0 sm:flex-1`} />
+              <Cantidad value={manQty} onChange={(n) => setManQty(String(n))} />
+              <input type="number" inputMode="decimal" value={manPrice} onChange={(e) => setManPrice(e.target.value)} placeholder="Precio" className={`${FIELD_BASE} w-28 min-w-0 flex-1 sm:flex-none`} />
+              <button onClick={addManual} className="min-h-[44px] whitespace-nowrap rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
                 Agregar
               </button>
             </div>
@@ -242,13 +244,17 @@ export default function PresupuestosTallerView({
               {cart.map((c, i) => (
                 <tr key={i} className="border-b border-border last:border-none">
                   <td className="px-2.5 py-2">{c.descripcion}</td>
-                  <td className="px-2.5 py-2">{c.cantidad}</td>
+                  <td className="px-2.5 py-2">
+                  <Cantidad
+                    value={c.cantidad}
+                    size="sm"
+                    onChange={(n) => setCart((prev) => prev.map((x, idx) => (idx === i ? { ...x, cantidad: n } : x)))}
+                  />
+                </td>
                   <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio)}</td>
                   <td className="px-2.5 py-2 font-mono text-xs">{money(c.precio * c.cantidad)}</td>
                   <td className="px-2.5 py-2">
-                    <button onClick={() => setCart((prev) => prev.filter((_, idx) => idx !== i))} className="text-xs font-medium text-danger">
-                      Quitar
-                    </button>
+                    <BotonQuitar onClick={() => setCart((prev) => prev.filter((_, idx) => idx !== i))} />
                   </td>
                 </tr>
               ))}

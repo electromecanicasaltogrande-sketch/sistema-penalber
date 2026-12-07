@@ -60,7 +60,7 @@ export default function DatosClienteManual({
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-10">
+    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/40 px-2 py-3 sm:px-4 sm:py-10">
       <div className="w-full max-w-md rounded-[var(--radius-app)] border border-border bg-surface p-6 shadow-lg">
         <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-ink">
           Datos del cliente para la factura
@@ -123,7 +123,7 @@ export default function DatosClienteManual({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label className={LABEL}>Domicilio</label>
               <input className={FIELD} value={domicilio} onChange={(e) => setDomicilio(e.target.value)} />

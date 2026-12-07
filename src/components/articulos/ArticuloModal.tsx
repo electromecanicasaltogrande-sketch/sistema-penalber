@@ -132,7 +132,7 @@ export default function ArticuloModal({ mode, articulo, onClose, onSaved }: Prop
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-10">
+    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/40 px-2 py-3 sm:px-4 sm:py-10">
       <div className="w-full max-w-lg rounded-[var(--radius-app)] border border-border bg-surface p-6 shadow-lg">
         <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-ink">
           {mode === "new" ? "Nuevo artículo" : "Editar artículo"}

@@ -100,7 +100,7 @@ export default function DetalleCuentaPrint({ doc, onClose }: { doc: DetalleCuent
 
   return (
     <>
-      <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/50 px-4 py-8 print:hidden">
+      <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/50 px-2 py-3 sm:px-4 sm:py-8 print:hidden">
         <div className="relative flex max-h-full w-full max-w-2xl flex-col rounded-[var(--radius-app)] border border-border bg-surface shadow-lg">
           <button
             onClick={onClose}

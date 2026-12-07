@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Cantidad from "@/components/ui/Cantidad";
 import { createClient } from "@/lib/supabase/client";
 import { buscarArticulosPorCodigos } from "@/lib/articulos/search";
 import BuscadorArticulos from "@/components/articulos/BuscadorArticulos";
@@ -70,7 +71,7 @@ export default function RecepcionModal({
   const noEncontrados = catalogo ? items.filter((i) => !buscar(catalogo, i)).length : 0;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/40 px-4 py-10">
+    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/40 px-2 py-3 sm:px-4 sm:py-10">
       <div className="w-full max-w-2xl rounded-[var(--radius-app)] border border-border bg-surface p-6 shadow-lg">
         <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-ink">
           Cargar artículos recibidos
@@ -111,13 +112,10 @@ export default function RecepcionModal({
                     {catalogo === null ? "Buscando…" : art ? `✓ En catálogo${art.marca ? ` · ${art.marca}` : ""}` : "No está en el catálogo"}
                   </p>
                 </div>
-                <input
-                  type="number"
+                <Cantidad
                   value={it.cantidad}
-                  onChange={(e) =>
-                    setItems((prev) => prev.map((p, idx) => (idx === i ? { ...p, cantidad: Number(e.target.value) || 1 } : p)))
-                  }
-                  className="w-20 rounded border border-border px-2 py-1 text-right font-mono text-xs"
+                  size="sm"
+                  onChange={(n) => setItems((prev) => prev.map((p, idx) => (idx === i ? { ...p, cantidad: n } : p)))}
                 />
                 <button
                   type="button"

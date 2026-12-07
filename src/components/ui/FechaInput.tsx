@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function isoATexto(iso: string): string {
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -45,8 +45,21 @@ export default function FechaInput({
   }, [value]);
 
   const incompleto = texto !== "" && textoAIso(texto) === null;
+  const calendario = useRef<HTMLInputElement>(null);
+
+  const abrirCalendario = () => {
+    const el = calendario.current;
+    if (!el) return;
+    try {
+      el.showPicker();
+    } catch {
+      el.focus();
+      el.click();
+    }
+  };
 
   return (
+    <span className="relative inline-flex w-fit shrink-0 items-center" data-fecha-grupo="">
     <input
       value={texto}
       inputMode="numeric"
@@ -60,7 +73,8 @@ export default function FechaInput({
         // Enter confirma la fecha y pasa a la siguiente del mismo grupo (de "desde" a "hasta");
         // si era la última, termina: el filtro ya se aplicó con las fechas cargadas.
         e.preventDefault();
-        const campos = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLInputElement>("input[data-fecha]") ?? []);
+        const grupo = e.currentTarget.closest("[data-fecha-grupo]")?.parentElement;
+        const campos = Array.from(grupo?.querySelectorAll<HTMLInputElement>("input[data-fecha]") ?? []);
         const siguiente = campos[campos.indexOf(e.currentTarget) + 1];
         if (siguiente) siguiente.focus();
         else e.currentTarget.blur();
@@ -71,7 +85,34 @@ export default function FechaInput({
         setTexto(t);
         onChange(textoAIso(t) ?? "");
       }}
-      className={`${className} w-[110px] ${incompleto ? "!border-warning" : ""}`}
+      className={`${className} !w-[140px] !pr-10 ${incompleto ? "!border-warning" : ""}`}
     />
+      {/* Botón de calendario para elegir la fecha con el mouse o el dedo */}
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={abrirCalendario}
+        aria-label="Elegir la fecha en el calendario"
+        title="Elegir en el calendario"
+        className="absolute right-1 flex h-8 w-8 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-accent/40 hover:text-ink"
+      >
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="3.5" y="5" width="17" height="15" rx="2" />
+          <path d="M3.5 10h17M8 3v4M16 3v4" />
+        </svg>
+      </button>
+      <input
+        ref={calendario}
+        type="date"
+        tabIndex={-1}
+        aria-hidden
+        value={value}
+        onChange={(e) => {
+          setTexto(isoATexto(e.target.value));
+          onChange(e.target.value);
+        }}
+        className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
+      />
+    </span>
   );
 }

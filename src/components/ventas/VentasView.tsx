@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Cantidad from "@/components/ui/Cantidad";
+import { BotonQuitar, Interruptor } from "@/components/ui/Controles";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { buscarArticulosPorCodigos } from "@/lib/articulos/search";
@@ -490,29 +492,25 @@ export default function VentasView({
           {entryMode === "code" ? (
             <BuscadorArticulos onSelect={addToCart} autoFocus conCamara />
           ) : (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 value={manDesc}
                 onChange={(e) => setManDesc(e.target.value)}
                 placeholder="Descripción"
-                className={`${FIELD_BASE} flex-1`}
+                className={`${FIELD_BASE} min-w-0 basis-full sm:basis-0 sm:flex-1`}
               />
+              <Cantidad value={manQty} onChange={(n) => setManQty(String(n))} />
               <input
                 type="number"
-                value={manQty}
-                onChange={(e) => setManQty(e.target.value)}
-                className={`${FIELD_BASE} w-20`}
-              />
-              <input
-                type="number"
+                inputMode="decimal"
                 value={manPrice}
                 onChange={(e) => setManPrice(e.target.value)}
                 placeholder="Precio"
-                className={`${FIELD_BASE} w-32`}
+                className={`${FIELD_BASE} w-28 min-w-0 flex-1 sm:w-32 sm:flex-none`}
               />
               <button
                 onClick={addManual}
-                className="whitespace-nowrap rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+                className="min-h-[44px] whitespace-nowrap rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
               >
                 Agregar
               </button>
@@ -521,7 +519,44 @@ export default function VentasView({
         </div>
 
         <div className="overflow-x-auto rounded-[var(--radius-app)] border border-border bg-surface">
-          <table className="w-full text-sm">
+          {/* Celular: una tarjeta por artículo */}
+          <div className="divide-y divide-border sm:hidden">
+            {cart.map((c, i) => (
+              <div key={i} className="p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-snug text-ink">{c.descripcion}</p>
+                    <p className="font-mono text-[11px] text-ink-faint">
+                      {c.codigo ?? "Manual"}
+                      {c.marca ? ` · ${c.marca}` : ""}
+                    </p>
+                  </div>
+                  <BotonQuitar onClick={() => removeLine(i)} />
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <Cantidad value={c.cantidad} onChange={(n) => setQty(i, n)} />
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs text-ink-faint">$</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      aria-label="Precio"
+                      value={c.precio}
+                      onChange={(e) => setPrecio(i, parseFloat(e.target.value) || 0)}
+                      className="h-11 w-28 rounded-lg border border-border bg-surface px-2 text-right font-mono text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="mt-1.5 flex justify-between text-xs">
+                  <span className={discIva ? "text-success" : "text-ink-faint"}>
+                    {discIva ? `sin IVA ${money(sinIva(c))} c/u` : `IVA ${c.iva}%`}
+                  </span>
+                  <b className="font-mono text-sm">{money(discIva ? sinIva(c) * c.cantidad : c.precio * c.cantidad)}</b>
+                </div>
+              </div>
+            ))}
+          </div>
+          <table className="hidden w-full text-sm sm:table">
             <thead>
               <tr className="border-b border-border text-left text-[10.5px] font-bold uppercase tracking-wide text-ink-faint">
                 <th className="px-2.5 py-2">Código</th>
@@ -541,19 +576,15 @@ export default function VentasView({
                   <td className="px-2.5 py-2">{c.descripcion}</td>
                   <td className="px-2.5 py-2">{c.marca || "—"}</td>
                   <td className="px-2.5 py-2">
-                    <input
-                      type="number"
-                      value={c.cantidad}
-                      onChange={(e) => setQty(i, parseFloat(e.target.value) || 1)}
-                      className="w-16 rounded border border-border px-1.5 py-1 font-mono text-xs"
-                    />
+                    <Cantidad value={c.cantidad} onChange={(n) => setQty(i, n)} size="sm" />
                   </td>
                   <td className="px-2.5 py-2">
                     <input
                       type="number"
+                      inputMode="decimal"
                       value={c.precio}
                       onChange={(e) => setPrecio(i, parseFloat(e.target.value) || 0)}
-                      className="w-24 rounded border border-border px-1.5 py-1 font-mono text-xs"
+                      className="h-9 w-24 rounded-lg border border-border px-2 font-mono text-xs"
                     />
                     {discIva && (
                       <span className="mt-0.5 block font-mono text-[11px] text-success">sin IVA {money(sinIva(c))}</span>
@@ -564,9 +595,7 @@ export default function VentasView({
                   </td>
                   <td className="px-2.5 py-2 font-mono text-xs">{money(discIva ? sinIva(c) * c.cantidad : c.precio * c.cantidad)}</td>
                   <td className="px-2.5 py-2">
-                    <button onClick={() => removeLine(i)} className="text-xs font-medium text-danger">
-                      Quitar
-                    </button>
+                    <BotonQuitar onClick={() => removeLine(i)} />
                   </td>
                 </tr>
               ))}
@@ -601,7 +630,7 @@ export default function VentasView({
         </div>
       </div>
 
-      <div className="sticky top-[90px] flex flex-col gap-4 self-start">
+      <div className="flex flex-col gap-4 self-start lg:sticky lg:top-[90px]">
         <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
           <p className="mb-1.5 text-xs font-semibold text-ink-soft">Cliente</p>
           {selectedCliente ? (
@@ -761,14 +790,10 @@ export default function VentasView({
         )}
 
         <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
-          <label className="mb-2 flex items-center gap-2 text-sm text-ink-soft">
-            <input type="checkbox" checked={discIva} onChange={(e) => setDiscIva(e.target.checked)} />
-            Sin IVA (descuenta el IVA que incluye el precio)
-          </label>
-          <label className="mb-3 flex items-center gap-2 text-sm text-ink-soft">
-            <input type="checkbox" checked={desc10} onChange={(e) => setDesc10(e.target.checked)} />
-            Aplicar 10% off
-          </label>
+          <div className="mb-3 flex flex-col gap-1.5">
+            <Interruptor activo={discIva} onChange={setDiscIva} texto="Sin IVA" detalle="Descuenta el IVA que incluye el precio" />
+            <Interruptor activo={desc10} onChange={setDesc10} texto="Aplicar 10% off" />
+          </div>
 
           {error && (
             <p className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
