@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { inicial, pantalla, reducir, formatear, aTexto, type Accion, type CalcState } from "@/lib/calculadora";
 
-// Calculadora flotante, siempre a mano: botón abajo a la derecha o tecla Tab
+// Calculadora flotante, siempre a mano: botón abajo a la derecha o tecla Shift (sola)
 // (cuando no se está escribiendo en un campo). Funciona como la calculadora "Estándar" de Windows.
 
 const CLAVE = "calculadora-v1";
@@ -129,24 +129,48 @@ export default function Calculadora() {
     }
   }, []);
 
-  // Teclado: Tab abre/cierra; con la calculadora abierta, las teclas van a la calculadora
+  // Shift solo (apretar y soltar sin otra tecla) abre/cierra la calculadora.
+  // Si se usa Shift para una mayúscula o un símbolo, no hace nada.
+  const shiftSolo = useRef<number | null>(null);
+  useEffect(() => {
+    const abajo = (e: KeyboardEvent) => {
+      if (e.key === "Shift") {
+        shiftSolo.current = !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey ? Date.now() : null;
+      } else {
+        shiftSolo.current = null;
+      }
+    };
+    const arriba = (e: KeyboardEvent) => {
+      if (e.key !== "Shift") return;
+      const t = shiftSolo.current;
+      shiftSolo.current = null;
+      if (t === null || Date.now() - t > 600) return;
+      if (abierta) {
+        const dentro = !!panel.current && panel.current.contains(document.activeElement);
+        cerrar();
+        if (dentro) campoPrevio.current?.focus();
+      } else {
+        abrir();
+      }
+    };
+    const cancelar = () => (shiftSolo.current = null);
+    window.addEventListener("keydown", abajo, true);
+    window.addEventListener("keyup", arriba, true);
+    window.addEventListener("pointerdown", cancelar, true);
+    window.addEventListener("blur", cancelar);
+    return () => {
+      window.removeEventListener("keydown", abajo, true);
+      window.removeEventListener("keyup", arriba, true);
+      window.removeEventListener("pointerdown", cancelar, true);
+      window.removeEventListener("blur", cancelar);
+    };
+  });
+
+  // Con la calculadora abierta, las teclas van a la calculadora
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       const dentro = !!panel.current && panel.current.contains(document.activeElement);
-      if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        if (abierta && dentro) {
-          e.preventDefault();
-          cerrar();
-          campoPrevio.current?.focus();
-          return;
-        }
-        if (!abierta && !esCampoDeTexto(document.activeElement) && !document.querySelector('[role="dialog"]')) {
-          e.preventDefault();
-          abrir();
-          return;
-        }
-      }
       if (!abierta) return;
       // Si el usuario está escribiendo en otro campo, no le robamos las teclas
       if (!dentro && esCampoDeTexto(document.activeElement)) return;
@@ -197,9 +221,9 @@ export default function Calculadora() {
       <button
         type="button"
         onClick={() => (abierta ? cerrar() : abrir())}
-        aria-label={abierta ? "Cerrar calculadora" : "Abrir calculadora (Tab)"}
+        aria-label={abierta ? "Cerrar calculadora" : "Abrir calculadora (Shift)"}
         aria-expanded={abierta}
-        title="Calculadora (Tab)"
+        title="Calculadora (Shift)"
         className={`print:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[45] flex h-14 w-14 items-center justify-center rounded-full shadow-[0_8px_24px_rgba(22,22,15,0.28)] transition-[transform,background-color] duration-150 active:scale-[0.94] sm:h-[52px] sm:w-[52px] ${
           abierta ? "bg-accent text-ink" : "bg-ink text-white hover:scale-[1.04]"
         }`}
@@ -423,7 +447,7 @@ export default function Calculadora() {
         )}
 
         <p className="hidden px-4 pt-1 text-[11px] text-ink-faint sm:block">
-          Tab abre y cierra · Esc cierra · Supr = CE · Ctrl+C copia
+          Shift abre y cierra · Esc cierra · Supr = CE · Ctrl+C copia
         </p>
       </div>
     </>
