@@ -88,17 +88,6 @@ export default function ArqueoModal({
                 </div>
               );
             })}
-            <div className="flex items-center justify-between gap-2 py-2">
-              <span className="text-sm font-semibold text-ink">Monedas / sueltos</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={billetes.monedas ? String(billetes.monedas) : ""}
-                onChange={(e) => setBilletes((b) => ({ ...b, monedas: Number(e.target.value) || 0 }))}
-                placeholder="$ 0"
-                className="h-9 w-32 rounded-lg border border-border bg-surface px-2 text-right font-mono text-sm"
-              />
-            </div>
           </div>
 
           <div className="mt-2 rounded-xl bg-bg p-3">

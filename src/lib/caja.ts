@@ -93,8 +93,8 @@ export interface ResumenCaja {
 
 // ---------- Billetes ----------
 
-export const DENOMINACIONES = [20000, 10000, 2000, 1000, 500, 200, 100, 50, 20, 10] as const;
-// Billetes: cantidad por denominación + "monedas" (importe suelto) + "otros" (vales, etc.)
+export const DENOMINACIONES = [20000, 10000, 2000, 1000, 500, 200, 100] as const;
+// Billetes: cantidad por denominación (los arqueos viejos pueden tener "monedas")
 export type Billetes = Record<string, number>;
 
 export function totalBilletes(b: Billetes): number {
