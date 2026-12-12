@@ -35,11 +35,7 @@ const FIELD_BASE =
   "rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-copper focus:ring-1 focus:ring-copper";
 const FIELD = `${FIELD_BASE} w-full`;
 
-export default function VentasView({
-  initialClientes,
-}: {
-  initialClientes: Cliente[];
-}) {
+export default function VentasView({ initialClientes }: { initialClientes: Cliente[] }) {
   const [clientes, setClientes] = useState(initialClientes);
   const [datosManuales, setDatosManuales] = useGuardado<DatosManuales | null>("ventas:datosManuales", null);
   const [showManualCliente, setShowManualCliente] = useState(false);
@@ -64,10 +60,13 @@ export default function VentasView({
   const [ncRef, setNcRef] = useGuardado("ventas:ncRef", "");
   const [ncOptions, setNcOptions] = useState<{ numero: string; total: number }[]>([]);
 
-  const [chequeModal, setChequeModal] = useState<{ tipo: "cheque" | "echeq" } | null>(null);
+  const [chequeModal, setChequeModal] = useState<{
+    tipo: "cheque" | "echeq";
+  } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [printDoc, setPrintDoc] = useState<ComprobanteDocData | null>(null);
+  const [previa, setPrevia] = useState(false);
 
   const [ventasHoy, setVentasHoy] = useState<VentaHoy[]>([]);
 
@@ -191,7 +190,12 @@ export default function VentasView({
       .eq("cliente_nombre", label)
       .in("doc_type", ["factura_a", "factura_b", "factura_c"])
       .gte("creado_en", startOfDay.toISOString());
-    setNcOptions((data ?? []).map((d) => ({ numero: d.numero as string, total: Number(d.total) })));
+    setNcOptions(
+      (data ?? []).map((d) => ({
+        numero: d.numero as string,
+        total: Number(d.total),
+      })),
+    );
   }
 
   function changeDocType(t: DocType) {
@@ -214,9 +218,7 @@ export default function VentasView({
     setCart((prev) => {
       const existing = prev.find((c) => c.codigo === articulo.codigo);
       if (existing) {
-        return prev.map((c) =>
-          c.codigo === articulo.codigo ? { ...c, cantidad: c.cantidad + 1 } : c,
-        );
+        return prev.map((c) => (c.codigo === articulo.codigo ? { ...c, cantidad: c.cantidad + 1 } : c));
       }
       return [
         ...prev,
@@ -243,7 +245,14 @@ export default function VentasView({
     }
     setCart((prev) => [
       ...prev,
-      { codigo: null, descripcion: manDesc.trim(), marca: "", precio: price, cantidad: qty, iva: 21 },
+      {
+        codigo: null,
+        descripcion: manDesc.trim(),
+        marca: "",
+        precio: price,
+        cantidad: qty,
+        iva: 21,
+      },
     ]);
     setManDesc("");
     setManQty("1");
@@ -284,10 +293,48 @@ export default function VentasView({
   const descuento = desc10 ? descuento10(subtotal) : 0;
   const total = subtotal - descuento;
 
+  // Arma el comprobante tal como se imprime (se usa para la vista previa y para el definitivo)
+  function armarDoc(numero: string, totalVenta: number, cae?: string, caeVencimiento?: string): ComprobanteDocData {
+    const empresa = EMPRESAS[empresaIdx];
+    const clienteLabel = datosManuales?.razonSocial ?? selectedCliente?.razonSocial ?? "Consumidor Final";
+    return {
+      docType,
+      numero,
+      empresa,
+      clienteNombre: clienteLabel,
+      clienteCodigo: selectedCliente?.codigo ? String(selectedCliente.codigo) : undefined,
+      dni:
+        datosManuales?.numero ||
+        dni ||
+        (selectedCliente && !selectedCliente.esConsumidorFinal ? selectedCliente.cuit : "") ||
+        undefined,
+      clienteTipoDoc: datosManuales?.tipoDoc,
+      clienteDomicilio: datosManuales?.domicilio || selectedCliente?.direccion || undefined,
+      clienteLocalidad: datosManuales?.localidad || selectedCliente?.localidad || undefined,
+      clienteCondicionIva: CONDICIONES_IVA.find(
+        (c) => c.id === (datosManuales ? datosManuales.condicionIva : selectedCliente?.condicionIva),
+      )?.label,
+      condicionPagoLabel: isNC ? "Nota de crédito" : (FORMAS_PAGO.find((f) => f.id === condicionPago)?.label ?? condicionPago),
+      items: itemsVenta,
+      subtotal: totalVenta + descuento,
+      descuento,
+      total: totalVenta,
+      cae,
+      caeVencimiento,
+      fecha: new Date().toLocaleDateString("es-AR"),
+      hora: new Date().toLocaleTimeString("es-AR"),
+    };
+  }
+
+  // "Confirmar venta" primero muestra la vista previa; recién al aceptarla se genera
   function confirmarVenta() {
     if (cart.length === 0) return;
     setError("");
+    setPrevia(true);
+  }
+  function aceptarVistaPrevia() {
     if (!isNC && (condicionPago === "cheque" || condicionPago === "echeq")) {
+      setPrevia(false);
       setChequeModal({ tipo: condicionPago });
       return;
     }
@@ -296,12 +343,20 @@ export default function VentasView({
 
   function receptorParaArca() {
     if (datosManuales) {
-      return { tipoDoc: datosManuales.tipoDoc, numero: datosManuales.numero, condicionIva: datosManuales.condicionIva };
+      return {
+        tipoDoc: datosManuales.tipoDoc,
+        numero: datosManuales.numero,
+        condicionIva: datosManuales.condicionIva,
+      };
     }
     if (selectedCliente && !selectedCliente.esConsumidorFinal) {
       const d = soloDigitos(selectedCliente.cuit);
       const tipoDoc = d.length === 11 ? "CUIT" : d.length >= 7 && d.length <= 8 ? "DNI" : "SIN";
-      return { tipoDoc, numero: d, condicionIva: selectedCliente.condicionIva ?? undefined };
+      return {
+        tipoDoc,
+        numero: d,
+        condicionIva: selectedCliente.condicionIva ?? undefined,
+      };
     }
     const d = soloDigitos(dni);
     return d
@@ -346,7 +401,11 @@ export default function VentasView({
             empresaCuit: empresa.cuit,
             docType,
             receptor: receptorParaArca(),
-            items: itemsVenta.map((c) => ({ cantidad: c.cantidad, precio: c.precio, iva: c.iva })),
+            items: itemsVenta.map((c) => ({
+              cantidad: c.cantidad,
+              precio: c.precio,
+              iva: c.iva,
+            })),
             descuento,
             ncReferencia: isNC ? ncRef || undefined : undefined,
           }),
@@ -419,7 +478,10 @@ export default function VentasView({
           if (!c.codigo) continue;
           const art = arts.find((a) => a.codigo === c.codigo);
           if (!art) continue;
-          await supabase.rpc("descontar_stock", { p_articulo_id: art.id, p_cantidad: c.cantidad });
+          await supabase.rpc("descontar_stock", {
+            p_articulo_id: art.id,
+            p_cantidad: c.cantidad,
+          });
         }
       }
 
@@ -453,36 +515,16 @@ export default function VentasView({
           clienteNombre: clienteLabel,
           condicionPago,
           total: totalVenta,
-          hora: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
+          hora: new Date().toLocaleTimeString("es-AR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
         },
         ...prev,
       ]);
 
-      setPrintDoc({
-        docType,
-        numero,
-        empresa,
-        clienteNombre: clienteLabel,
-        clienteCodigo: selectedCliente?.codigo ? String(selectedCliente.codigo) : undefined,
-        dni: datosManuales?.numero || dni || (selectedCliente && !selectedCliente.esConsumidorFinal ? selectedCliente.cuit : "") || undefined,
-        clienteTipoDoc: datosManuales?.tipoDoc,
-        clienteDomicilio: datosManuales?.domicilio || selectedCliente?.direccion || undefined,
-        clienteLocalidad: datosManuales?.localidad || selectedCliente?.localidad || undefined,
-        clienteCondicionIva: CONDICIONES_IVA.find(
-          (c) => c.id === (datosManuales ? datosManuales.condicionIva : selectedCliente?.condicionIva),
-        )?.label,
-        condicionPagoLabel: isNC
-          ? "Nota de crédito"
-          : (FORMAS_PAGO.find((f) => f.id === condicionPago)?.label ?? condicionPago),
-        items: itemsVenta,
-        subtotal: totalVenta + descuento,
-        descuento,
-        total: totalVenta,
-        cae,
-        caeVencimiento,
-        fecha: new Date().toLocaleDateString("es-AR"),
-        hora: new Date().toLocaleTimeString("es-AR"),
-      });
+      setPrintDoc(armarDoc(numero, totalVenta, cae, caeVencimiento));
+      setPrevia(false);
 
       setCart([]);
       setDatosManuales(null);
@@ -629,7 +671,9 @@ export default function VentasView({
                   <td className="px-2.5 py-2 font-mono text-xs">
                     {discIva ? <span className="text-danger">−{money((c.precio - sinIva(c)) * c.cantidad)}</span> : `${c.iva}%`}
                   </td>
-                  <td className="px-2.5 py-2 font-mono text-xs">{money(discIva ? sinIva(c) * c.cantidad : c.precio * c.cantidad)}</td>
+                  <td className="px-2.5 py-2 font-mono text-xs">
+                    {money(discIva ? sinIva(c) * c.cantidad : c.precio * c.cantidad)}
+                  </td>
                   <td className="px-2.5 py-2">
                     <BotonQuitar onClick={() => removeLine(i)} />
                   </td>
@@ -637,9 +681,7 @@ export default function VentasView({
               ))}
             </tbody>
           </table>
-          {cart.length === 0 && (
-            <p className="px-4 py-10 text-center text-sm text-ink-faint">El carrito está vacío.</p>
-          )}
+          {cart.length === 0 && <p className="px-4 py-10 text-center text-sm text-ink-faint">El carrito está vacío.</p>}
         </div>
 
         <div className="mt-4 rounded-[var(--radius-app)] border border-border bg-surface p-4">
@@ -649,10 +691,7 @@ export default function VentasView({
           ) : (
             <div className="flex flex-col gap-1.5">
               {ventasHoy.map((v) => (
-                <div
-                  key={v.id}
-                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
-                >
+                <div key={v.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
                   <span>
                     {v.hora} · {v.clienteNombre} · {v.numero}
                   </span>
@@ -675,10 +714,7 @@ export default function VentasView({
                 <p className="text-sm font-semibold">{selectedCliente.razonSocial}</p>
                 <p className="text-xs text-ink-faint">{selectedCliente.cuit}</p>
               </div>
-              <button
-                onClick={() => selectCliente(null)}
-                className="text-xs font-medium text-danger"
-              >
+              <button onClick={() => selectCliente(null)} className="text-xs font-medium text-danger">
                 Quitar
               </button>
             </div>
@@ -756,11 +792,7 @@ export default function VentasView({
 
         <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
           <p className="mb-1.5 text-xs font-semibold text-ink-soft">Tipo de comprobante</p>
-          <select
-            value={docType}
-            onChange={(e) => changeDocType(e.target.value as DocType)}
-            className={FIELD}
-          >
+          <select value={docType} onChange={(e) => changeDocType(e.target.value as DocType)} className={FIELD}>
             {Object.entries(DOC_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.nombre}
@@ -781,20 +813,14 @@ export default function VentasView({
                 ))}
               </select>
               {ncOptions.length === 0 && (
-                <p className="mt-1 text-[11px] text-ink-faint">
-                  No hay facturas registradas hoy para este cliente.
-                </p>
+                <p className="mt-1 text-[11px] text-ink-faint">No hay facturas registradas hoy para este cliente.</p>
               )}
             </div>
           )}
 
           <div className="mt-2.5">
             <label className="text-xs font-semibold text-ink-soft">Empresa / CUIT que factura</label>
-            <select
-              value={empresaIdx}
-              onChange={(e) => setEmpresaIdx(Number(e.target.value))}
-              className={`${FIELD} mt-1`}
-            >
+            <select value={empresaIdx} onChange={(e) => setEmpresaIdx(Number(e.target.value))} className={`${FIELD} mt-1`}>
               {EMPRESAS.map((e, i) => (
                 <option key={e.cuit} value={i}>
                   {e.razonSocial} — Pto. {e.puntoVenta}
@@ -827,15 +853,16 @@ export default function VentasView({
 
         <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
           <div className="mb-3 flex flex-col gap-1.5">
-            <Interruptor activo={discIva} onChange={setDiscIva} texto="Sin IVA" detalle="Descuenta el IVA que incluye el precio" />
+            <Interruptor
+              activo={discIva}
+              onChange={setDiscIva}
+              texto="Sin IVA"
+              detalle="Descuenta el IVA que incluye el precio"
+            />
             <Interruptor activo={desc10} onChange={setDesc10} texto="Aplicar 10% off" />
           </div>
 
-          {error && (
-            <p className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
-              {error}
-            </p>
-          )}
+          {error && <p className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</p>}
 
           {discIva && (
             <>
@@ -891,7 +918,18 @@ export default function VentasView({
       )}
 
       {printDoc && <ComprobantePrint doc={printDoc} onClose={() => setPrintDoc(null)} />}
-    {showManualCliente && (
+      {previa && !printDoc && (
+        <ComprobantePrint
+          doc={armarDoc("(se asigna al confirmar)", total)}
+          onClose={() => setPrevia(false)}
+          vistaPrevia={{
+            onConfirmar: aceptarVistaPrevia,
+            confirmando: confirming,
+            error,
+          }}
+        />
+      )}
+      {showManualCliente && (
         <DatosClienteManual
           inicial={datosManuales}
           onAplicar={aplicarDatosManuales}

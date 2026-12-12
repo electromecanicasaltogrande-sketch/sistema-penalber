@@ -29,9 +29,51 @@ export interface ComprobanteDocData {
   clienteCodigo?: string;
 }
 
-const UNI = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciseis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidos", "veintitres", "veinticuatro", "veinticinco", "veintiseis", "veintisiete", "veintiocho", "veintinueve"];
+const UNI = [
+  "",
+  "uno",
+  "dos",
+  "tres",
+  "cuatro",
+  "cinco",
+  "seis",
+  "siete",
+  "ocho",
+  "nueve",
+  "diez",
+  "once",
+  "doce",
+  "trece",
+  "catorce",
+  "quince",
+  "dieciseis",
+  "diecisiete",
+  "dieciocho",
+  "diecinueve",
+  "veinte",
+  "veintiuno",
+  "veintidos",
+  "veintitres",
+  "veinticuatro",
+  "veinticinco",
+  "veintiseis",
+  "veintisiete",
+  "veintiocho",
+  "veintinueve",
+];
 const DEC = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
-const CEN = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+const CEN = [
+  "",
+  "ciento",
+  "doscientos",
+  "trescientos",
+  "cuatrocientos",
+  "quinientos",
+  "seiscientos",
+  "setecientos",
+  "ochocientos",
+  "novecientos",
+];
 
 function menosDeMil(n: number): string {
   if (n === 100) return "cien";
@@ -68,6 +110,19 @@ export function amountToWords(n: number): string {
 
 const money2 = (n: number) => n.toFixed(2).replace(".", ",");
 
+// La bonificación del 10% en un remito vale 30 días desde la fecha del remito.
+export const DIAS_VALIDEZ_BONIF = 30;
+function venceBonificacion(fecha: string): string {
+  const m = fecha.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  const base = m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : new Date();
+  base.setDate(base.getDate() + DIAS_VALIDEZ_BONIF);
+  return base.toLocaleDateString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 // Código de barras AFIP (Interleaved 2 of 5): CUIT + tipo + PV + CAE + vencimiento + dígito verificador.
 function codigoBarrasAfip(doc: ComprobanteDocData, codTipo: string): string | null {
   if (!doc.cae || !doc.caeVencimiento) return null;
@@ -84,8 +139,16 @@ function codigoBarrasAfip(doc: ComprobanteDocData, codTipo: string): string | nu
 }
 
 const PATRON: Record<string, string> = {
-  "0": "nnwwn", "1": "wnnnw", "2": "nwnnw", "3": "wwnnn", "4": "nnwnw",
-  "5": "wnwnn", "6": "nwwnn", "7": "nnnww", "8": "wnnwn", "9": "nwnwn",
+  "0": "nnwwn",
+  "1": "wnnnw",
+  "2": "nwnnw",
+  "3": "wwnnn",
+  "4": "nnwnw",
+  "5": "wnwnn",
+  "6": "nwwnn",
+  "7": "nnnww",
+  "8": "wnnwn",
+  "9": "nwnwn",
 };
 
 function BarrasI25({ codigo }: { codigo: string }) {
@@ -120,7 +183,14 @@ function BarrasI25({ codigo }: { codigo: string }) {
   );
 }
 
-const COD_TIPO: Record<string, string> = { factura_a: "1", factura_b: "6", factura_c: "11", nc_a: "3", nc_b: "8", remito_r: "91" };
+const COD_TIPO: Record<string, string> = {
+  factura_a: "1",
+  factura_b: "6",
+  factura_c: "11",
+  nc_a: "3",
+  nc_b: "8",
+  remito_r: "91",
+};
 
 // Cuántas líneas de texto entran en una hoja A4 (una línea = una fila de una sola línea de descripción).
 const LINEAS_FACTURA = 18;
@@ -347,10 +417,22 @@ function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) 
             </div>
           </div>
 
+          {isRemito && doc.descuento > 0 && (
+            <p className="mt-2 rounded border line-70 px-2 py-1 font-bold">
+              BONIFICACIÓN DEL 10% VÁLIDA POR {DIAS_VALIDEZ_BONIF} DÍAS DESDE LA FECHA DE ESTE REMITO (HASTA EL {venceBonificacion(doc.fecha)}).
+            </p>
+          )}
+
           {!isRemito ? (
             <div className="mt-3 border-t line-40 pt-2">
               <p>
-                CAE N°: {doc.cae} &nbsp;&nbsp; Vto. CAE: {doc.caeVencimiento}
+                {doc.cae ? (
+                  <>
+                    CAE N°: {doc.cae} &nbsp;&nbsp; Vto. CAE: {doc.caeVencimiento}
+                  </>
+                ) : (
+                  "CAE N°: se obtiene de ARCA al confirmar"
+                )}
               </p>
               {barras && (
                 <div className="mt-2">
@@ -379,7 +461,7 @@ function Hoja({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Copias({ doc }: { doc: ComprobanteDocData }) {
+function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPrimera?: boolean }) {
   const info = DOC_LABELS[doc.docType];
   const isRemito = !info.hasCae;
 
@@ -392,10 +474,21 @@ function Copias({ doc }: { doc: ComprobanteDocData }) {
             <div className="min-h-0 flex-1">
               <Copia doc={doc} etiqueta="COPIA CLIENTE" items={doc.items} pagina={1} paginas={1} compacto />
             </div>
-            <div className="my-1 border-t border-dashed line-40" />
-            <div className="min-h-0 flex-1">
-              <Copia doc={doc} etiqueta="COPIA NEGOCIO — FIRMA DEL CLIENTE" items={doc.items} pagina={1} paginas={1} compacto />
-            </div>
+            {!soloPrimera && (
+              <>
+                <div className="my-1 border-t border-dashed line-40" />
+                <div className="min-h-0 flex-1">
+                  <Copia
+                    doc={doc}
+                    etiqueta="COPIA NEGOCIO — FIRMA DEL CLIENTE"
+                    items={doc.items}
+                    pagina={1}
+                    paginas={1}
+                    compacto
+                  />
+                </div>
+              </>
+            )}
           </div>
         </Hoja>
       );
@@ -404,7 +497,7 @@ function Copias({ doc }: { doc: ComprobanteDocData }) {
     const hojas = partirItems(doc.items, LINEAS_REMITO_HOJA);
     return (
       <>
-        {["COPIA CLIENTE", "COPIA NEGOCIO — FIRMA DEL CLIENTE"].flatMap((et) =>
+        {(soloPrimera ? ["COPIA CLIENTE"] : ["COPIA CLIENTE", "COPIA NEGOCIO — FIRMA DEL CLIENTE"]).flatMap((et) =>
           hojas.map((items, i) => (
             <Hoja key={`${et}-${i}`}>
               <Copia doc={doc} etiqueta={et} items={items} pagina={i + 1} paginas={hojas.length} />
@@ -418,7 +511,7 @@ function Copias({ doc }: { doc: ComprobanteDocData }) {
   const hojas = partirItems(doc.items, LINEAS_FACTURA);
   return (
     <>
-      {["ORIGINAL", "DUPLICADO", "TRIPLICADO"].flatMap((et) =>
+      {(soloPrimera ? ["ORIGINAL"] : ["ORIGINAL", "DUPLICADO", "TRIPLICADO"]).flatMap((et) =>
         hojas.map((items, i) => (
           <Hoja key={`${et}-${i}`}>
             <Copia doc={doc} etiqueta={et} items={items} pagina={i + 1} paginas={hojas.length} />
@@ -432,9 +525,16 @@ function Copias({ doc }: { doc: ComprobanteDocData }) {
 export default function ComprobantePrint({
   doc,
   onClose,
+  vistaPrevia,
 }: {
   doc: ComprobanteDocData;
   onClose: () => void;
+  // Vista previa antes de generar: todavía no se guardó nada
+  vistaPrevia?: {
+    onConfirmar: () => void;
+    confirmando: boolean;
+    error?: string;
+  };
 }) {
   const info = DOC_LABELS[doc.docType];
   const previewRef = useRef<HTMLDivElement>(null);
@@ -463,38 +563,80 @@ export default function ComprobantePrint({
           </button>
           <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
             <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-ink">
-              {info.nombre} {doc.numero}
+              {vistaPrevia ? `Vista previa — ${info.nombre}` : `${info.nombre} ${doc.numero}`}
             </h2>
-            <span className="text-xs text-ink-faint">Ya se guardó en el sistema</span>
+            {vistaPrevia ? (
+              <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">
+                Todavía no se generó
+              </span>
+            ) : (
+              <span className="text-xs text-ink-faint">Ya se guardó en el sistema</span>
+            )}
           </div>
 
           <div className="overflow-y-auto bg-bg p-4">
-            <div ref={previewRef} className="mx-auto flex w-fit flex-col gap-3 shadow-sm">
-              <Copias doc={doc} />
+            <div ref={previewRef} className="relative mx-auto flex w-fit flex-col gap-3 shadow-sm">
+              <Copias doc={doc} soloPrimera={!!vistaPrevia} />
+              {vistaPrevia && (
+                <div
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+                  aria-hidden
+                >
+                  <span className="-rotate-[28deg] select-none whitespace-nowrap text-[72px] font-black tracking-widest text-black/[0.07]">
+                    VISTA PREVIA
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex gap-2 border-t border-border px-5 py-3.5">
-            <button
-              onClick={guardar}
-              disabled={guardando}
-              className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-ink-soft hover:bg-bg disabled:opacity-60"
-            >
-              {guardando ? "Generando…" : "Guardar"}
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="flex-1 rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark"
-            >
-              🖨 Imprimir
-            </button>
-          </div>
+          {vistaPrevia ? (
+            <div className="border-t border-border px-5 py-3.5">
+              {vistaPrevia.error && (
+                <p className="mb-2 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{vistaPrevia.error}</p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  onClick={onClose}
+                  disabled={vistaPrevia.confirmando}
+                  className="min-h-[48px] flex-1 rounded-lg border border-border px-4 text-sm font-medium text-ink-soft hover:bg-bg disabled:opacity-60"
+                >
+                  Volver y corregir
+                </button>
+                <button
+                  onClick={vistaPrevia.onConfirmar}
+                  disabled={vistaPrevia.confirmando}
+                  className="min-h-[48px] flex-[1.4] rounded-lg bg-copper px-4 text-sm font-semibold text-white hover:bg-copper-dark disabled:opacity-60"
+                >
+                  {vistaPrevia.confirmando ? "Generando…" : "Confirmar y generar"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2 border-t border-border px-5 py-3.5">
+              <button
+                onClick={guardar}
+                disabled={guardando}
+                className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-ink-soft hover:bg-bg disabled:opacity-60"
+              >
+                {guardando ? "Generando…" : "Guardar"}
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="flex-1 rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark"
+              >
+                🖨 Imprimir
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      <PrintPortal>
-        <Copias doc={doc} />
-      </PrintPortal>
+      {!vistaPrevia && (
+        <PrintPortal>
+          <Copias doc={doc} />
+        </PrintPortal>
+      )}
     </>
   );
 }
