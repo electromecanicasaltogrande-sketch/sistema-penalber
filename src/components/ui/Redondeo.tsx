@@ -3,8 +3,8 @@
 import { money } from "@/lib/format";
 import { haciaArriba } from "@/lib/redondeo";
 
-// Siempre se redondea para arriba a la centena: 87.591,52 → 87.600
-export const PASO_REDONDEO = 100;
+// Siempre se redondea para arriba de a 500: 29.400 → 29.500, 29.600 → 30.000
+export const PASO_REDONDEO = 500;
 
 const yaRedondo = (n: number, paso: number) => haciaArriba(n, paso) === Math.round(n * 100) / 100;
 
