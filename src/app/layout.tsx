@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import AppInstalable from "@/components/shell/AppInstalable";
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-display",
@@ -23,6 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Electrotécnica Peñalber — Sistema de Gestión",
   description: "Sistema de gestión interno de Electrotécnica Peñalber",
+  applicationName: "Peñalber",
+  appleWebApp: { capable: true, title: "Peñalber", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
@@ -40,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-bg text-ink font-sans">
         {children}
+        <AppInstalable />
       </body>
     </html>
   );

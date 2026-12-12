@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { sectionTitle } from "@/lib/nav";
 import { logout } from "@/app/login/actions";
+import { BotonInstalar } from "./AppInstalable";
 
 export default function Topbar({ nombre, onMenuClick }: { nombre: string; onMenuClick: () => void }) {
   const pathname = usePathname();
@@ -32,6 +33,7 @@ export default function Topbar({ nombre, onMenuClick }: { nombre: string; onMenu
         <h1 className="titulo-display truncate text-[20px] font-semibold text-ink sm:text-[26px]">{sectionTitle(pathname)}</h1>
       </div>
       <div className="flex flex-shrink-0 items-center gap-2 sm:gap-2.5">
+        <BotonInstalar />
         {now && (
           <span className="hidden rounded-full border border-border bg-surface/70 px-4 py-2 text-xs font-medium text-ink-soft first-letter:uppercase md:inline-block">
             {now.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })} ·{" "}
