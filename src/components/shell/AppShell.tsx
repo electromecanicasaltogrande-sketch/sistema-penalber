@@ -7,6 +7,7 @@ import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import ImportJobIndicator from "./ImportJobIndicator";
 import Calculadora from "@/components/ui/Calculadora";
+import BackupAutomatico from "@/components/copias/BackupAutomatico";
 
 export default function AppShell({
   rol,
@@ -30,6 +31,7 @@ export default function AppShell({
       </div>
       <ImportJobIndicator />
       <Calculadora />
+      {rol === "admin" && <BackupAutomatico />}
     </ImportJobProvider>
   );
 }
