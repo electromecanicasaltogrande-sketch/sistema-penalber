@@ -417,9 +417,10 @@ function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) 
             </div>
           </div>
 
-          {isRemito && doc.descuento > 0 && (
+          {isRemito && /cuenta corriente|cta\.? ?cte/i.test(doc.condicionPagoLabel) && (
             <p className="mt-2 rounded border line-70 px-2 py-1 font-bold">
-              BONIFICACIÓN DEL 10% VÁLIDA POR {DIAS_VALIDEZ_BONIF} DÍAS DESDE LA FECHA DE ESTE REMITO (HASTA EL {venceBonificacion(doc.fecha)}).
+              BONIFICACIÓN DEL 10% ABONANDO DENTRO DE LOS {DIAS_VALIDEZ_BONIF} DÍAS DE LA FECHA DE ESTE REMITO (HASTA EL{" "}
+              {venceBonificacion(doc.fecha)}). PASADO ESE PLAZO SE ABONA EL TOTAL SIN BONIFICACIÓN.
             </p>
           )}
 

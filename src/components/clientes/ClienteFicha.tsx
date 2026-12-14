@@ -161,13 +161,16 @@ export default function ClienteFicha({
   const pagados = filtrados.filter((cp) => estaPagado(cp));
   const masRecientesPrimero = (a: CtaCteComprobante, b: CtaCteComprobante) =>
     b.fecha.localeCompare(a.fecha) || b.numero.localeCompare(a.numero);
-  const visibles = [...(vista === "pendientes" ? pendientes : vista === "pagados" ? pagados : filtrados)].sort(masRecientesPrimero);
+  const visibles = [...(vista === "pendientes" ? pendientes : vista === "pagados" ? pagados : filtrados)].sort(
+    masRecientesPrimero,
+  );
   const pendientesOrdenados = [...pendientes].sort(masRecientesPrimero);
   const saldoPendiente = pendientes.reduce((s, cp) => s + saldo(cp), 0);
   const saldoPagado = pagados.reduce((s, cp) => s + cp.total, 0);
-  const seleccionTotal = pendientes
-    .filter((cp) => seleccionadas.includes(cp.id))
-    .reduce((s, cp) => s + saldo(cp), 0);
+  // El 10% de cuenta corriente vale 30 días desde la fecha del comprobante
+  const limite30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const vencidos10 = pendientes.filter((cp) => seleccionadas.includes(cp.id) && cp.fecha < limite30);
+  const seleccionTotal = pendientes.filter((cp) => seleccionadas.includes(cp.id)).reduce((s, cp) => s + saldo(cp), 0);
 
   const deudaTotal = deudaCliente(comps);
 
@@ -259,10 +262,7 @@ export default function ClienteFicha({
     setError("");
     const monto = parseFloat(montoPago) || 0;
     if (monto <= 0) return setError("Ingresá un importe válido.");
-    const objetivos =
-      seleccionadas.length > 0
-        ? pendientes.filter((cp) => seleccionadas.includes(cp.id))
-        : pendientes;
+    const objetivos = seleccionadas.length > 0 ? pendientes.filter((cp) => seleccionadas.includes(cp.id)) : pendientes;
     const { aplicaciones, aplicado, sobrante } = distribuirPago(monto, objetivos, descuento10);
     if (aplicaciones.length === 0) {
       return setError("No hay comprobantes pendientes para aplicar el pago.");
@@ -352,9 +352,7 @@ export default function ClienteFicha({
   return (
     <div className="rounded-[var(--radius-app)] border border-border bg-surface p-5">
       <div>
-        <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-ink">
-          {cliente.razonSocial}
-        </h2>
+        <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-ink">{cliente.razonSocial}</h2>
         <p className="text-xs text-ink-faint">{cliente.cuit || "Sin CUIT cargado"}</p>
       </div>
 
@@ -376,153 +374,232 @@ export default function ClienteFicha({
               }`}
             >
               <span className="block font-semibold">{o.label}</span>
-              <span className={`font-mono ${o.saldo > 0 ? "text-danger" : "text-ink-faint"}`}>
-                Debe {money(o.saldo)}
-              </span>
+              <span className={`font-mono ${o.saldo > 0 ? "text-danger" : "text-ink-faint"}`}>Debe {money(o.saldo)}</span>
             </button>
           ))}
         </div>
       </div>
 
       <div>
-      <div className="mt-4 flex gap-1 border-b border-border">
-        {(
-          [
-            ["deuda", "Deuda"],
-            ["pago", "Cargar pago"],
-            ["datos", "Datos"],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={`-mb-px border-b-2 px-3.5 py-2 text-sm font-medium ${
-              tab === id ? "border-copper text-ink" : "border-transparent text-ink-faint hover:text-ink-soft"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {error && (
-        <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
-          {error}
-        </p>
-      )}
-
-      {(tab === "deuda" || tab === "pago") && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <FechaInput
-            value={desde}
-            onChange={setDesde}
-            className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-ink-soft"
-          />
-          <span className="text-xs text-ink-faint">a</span>
-          <FechaInput
-            value={hasta}
-            onChange={setHasta}
-            className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-ink-soft"
-          />
+        <div className="mt-4 flex gap-1 border-b border-border">
+          {(
+            [
+              ["deuda", "Deuda"],
+              ["pago", "Cargar pago"],
+              ["datos", "Datos"],
+            ] as [Tab, string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`-mb-px border-b-2 px-3.5 py-2 text-sm font-medium ${
+                tab === id ? "border-copper text-ink" : "border-transparent text-ink-faint hover:text-ink-soft"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      )}
 
-      {tab === "deuda" && (
-        <div className="mt-4">
-          <div className="mb-4 grid grid-cols-2 gap-3">
-            <div className="rounded-lg bg-danger-soft px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase text-danger">Saldo pendiente</p>
-              <p className="mt-1 font-mono text-lg font-bold text-danger">{money(saldoPendiente)}</p>
-            </div>
-            <div className="rounded-lg bg-success-soft px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase text-success">Ya pagado</p>
-              <p className="mt-1 font-mono text-lg font-bold text-success">{money(saldoPagado)}</p>
-            </div>
+        {error && <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</p>}
+
+        {(tab === "deuda" || tab === "pago") && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <FechaInput
+              value={desde}
+              onChange={setDesde}
+              className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-ink-soft"
+            />
+            <span className="text-xs text-ink-faint">a</span>
+            <FechaInput
+              value={hasta}
+              onChange={setHasta}
+              className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-ink-soft"
+            />
           </div>
-          <div className="mb-3">
-            <div className="flex gap-1">
-              {([
-                ["pendientes", `Pendientes (${pendientes.length})`],
-                ["pagados", `Pagados (${pagados.length})`],
-                ["todos", "Todos"],
-              ] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setVista(id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                    vista === id ? "border-copper bg-copper text-white" : "border-border text-ink-soft hover:bg-bg"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {loading ? (
-            <p className="text-sm text-ink-faint">Cargando…</p>
-          ) : visibles.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-faint">
-              {vista === "pendientes" ? "No tiene comprobantes pendientes en este filtro." : "Sin comprobantes para este filtro."}
-            </p>
-          ) : (
-            <>
-              <div className="mb-2 flex items-center justify-between">
-                <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-1.5 text-xs text-ink-soft">
-                  <input
-                    type="checkbox"
-                    checked={visibles.length > 0 && visibles.every((cp) => seleccionDetalle.has(cp.id))}
-                    onChange={(e) =>
-                      setSeleccionDetalle(e.target.checked ? new Set(visibles.map((cp) => cp.id)) : new Set())
-                    }
-                  />
-                  Seleccionar todos
-                </label>
-                </div>
-                <button
-                  onClick={() =>
-                    setDetalleCuenta({
-                      clienteNombre: cliente.razonSocial,
-                      clienteCuit: cliente.cuit,
-                      clienteCodigo: cliente.codigo ? String(cliente.codigo) : undefined,
-                      clienteDomicilio: cliente.direccion,
-                      clienteLocalidad: cliente.localidad,
-                      empresaCuit: empresaFiltro || (visibles[0]?.empresaCuit ?? ""),
-                      hora: new Date().toLocaleTimeString("es-AR"),
-                      comprobantes:
-                        seleccionDetalle.size > 0
-                          ? visibles.filter((cp) => seleccionDetalle.has(cp.id))
-                          : visibles,
-                      fecha: new Date().toLocaleDateString("es-AR"),
-                    })
-                  }
-                  className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-                >
-                  📄 Generar detalle de cuenta{seleccionDetalle.size > 0 ? ` (${seleccionDetalle.size})` : ""}
-                </button>
+        )}
+
+        {tab === "deuda" && (
+          <div className="mt-4">
+            <div className="mb-4 grid grid-cols-2 gap-3">
+              <div className="rounded-lg bg-danger-soft px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase text-danger">Saldo pendiente</p>
+                <p className="mt-1 font-mono text-lg font-bold text-danger">{money(saldoPendiente)}</p>
               </div>
-              <div className="flex flex-col gap-1.5">
-                {visibles.map((cp) => {
-                  const s = saldo(cp);
-                  const pagado = estaPagado(cp);
-                  const parcial = !pagado && cp.montoPagado > 0;
-                  return (
+              <div className="rounded-lg bg-success-soft px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase text-success">Ya pagado</p>
+                <p className="mt-1 font-mono text-lg font-bold text-success">{money(saldoPagado)}</p>
+              </div>
+            </div>
+            <div className="mb-3">
+              <div className="flex gap-1">
+                {(
+                  [
+                    ["pendientes", `Pendientes (${pendientes.length})`],
+                    ["pagados", `Pagados (${pagados.length})`],
+                    ["todos", "Todos"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setVista(id)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                      vista === id ? "border-copper bg-copper text-white" : "border-border text-ink-soft hover:bg-bg"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {loading ? (
+              <p className="text-sm text-ink-faint">Cargando…</p>
+            ) : visibles.length === 0 ? (
+              <p className="py-6 text-center text-sm text-ink-faint">
+                {vista === "pendientes"
+                  ? "No tiene comprobantes pendientes en este filtro."
+                  : "Sin comprobantes para este filtro."}
+              </p>
+            ) : (
+              <>
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+                      <input
+                        type="checkbox"
+                        checked={visibles.length > 0 && visibles.every((cp) => seleccionDetalle.has(cp.id))}
+                        onChange={(e) => setSeleccionDetalle(e.target.checked ? new Set(visibles.map((cp) => cp.id)) : new Set())}
+                      />
+                      Seleccionar todos
+                    </label>
+                  </div>
+                  <button
+                    onClick={() =>
+                      setDetalleCuenta({
+                        clienteNombre: cliente.razonSocial,
+                        clienteCuit: cliente.cuit,
+                        clienteCodigo: cliente.codigo ? String(cliente.codigo) : undefined,
+                        clienteDomicilio: cliente.direccion,
+                        clienteLocalidad: cliente.localidad,
+                        empresaCuit: empresaFiltro || (visibles[0]?.empresaCuit ?? ""),
+                        hora: new Date().toLocaleTimeString("es-AR"),
+                        comprobantes: seleccionDetalle.size > 0 ? visibles.filter((cp) => seleccionDetalle.has(cp.id)) : visibles,
+                        fecha: new Date().toLocaleDateString("es-AR"),
+                      })
+                    }
+                    className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                  >
+                    📄 Generar detalle de cuenta{seleccionDetalle.size > 0 ? ` (${seleccionDetalle.size})` : ""}
+                  </button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {visibles.map((cp) => {
+                    const s = saldo(cp);
+                    const pagado = estaPagado(cp);
+                    const parcial = !pagado && cp.montoPagado > 0;
+                    return (
+                      <div
+                        key={cp.id}
+                        className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={seleccionDetalle.has(cp.id)}
+                            onChange={(e) =>
+                              setSeleccionDetalle((prev) => {
+                                const next = new Set(prev);
+                                if (e.target.checked) next.add(cp.id);
+                                else next.delete(cp.id);
+                                return next;
+                              })
+                            }
+                          />
+                          <div>
+                            <p className="font-medium text-ink">
+                              {cp.tipo} — {cp.numero}
+                            </p>
+                            <p className="text-xs text-ink-faint">
+                              {cp.fecha} · {empresaCorta(cp.empresaCuit)}
+                              {parcial ? ` · abonado ${money(cp.montoPagado)}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono font-semibold">
+                            {pagado ? money(cp.total) : `${money(s)} de ${money(cp.total)}`}
+                          </p>
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              pagado ? "text-success" : parcial ? "text-warning" : "text-danger"
+                            }`}
+                          >
+                            {pagado ? "Pagado" : parcial ? "Parcial" : "Pendiente"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            <div className="mt-6">
+              <p className="mb-1.5 text-xs font-semibold text-ink-soft">
+                Pagos y notas de crédito registrados ({pagosHist.length})
+              </p>
+              {pagosHist.length === 0 ? (
+                <p className="py-3 text-center text-xs text-ink-faint">Todavía no hay pagos registrados.</p>
+              ) : (
+                <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+                  {pagosHist.map((p) => (
                     <div
+                      key={p.id}
+                      className="flex items-center justify-between rounded-lg border border-border px-3 py-1.5 text-sm"
+                    >
+                      <span className="text-xs text-ink-soft">
+                        {p.fecha} · {p.forma_pago}
+                      </span>
+                      <span className="font-mono font-semibold text-success">{money(p.monto)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "pago" && (
+          <div className="mt-4">
+            <div className="mb-2 flex justify-end empty:hidden">
+              <BotonDescartar
+                visible={seleccionadas.length > 0 || !!montoPago || descuento10 || formaPago !== "Efectivo"}
+                que="este pago"
+                onDescartar={() => {
+                  descartarBorrador(`ctacte:${cliente.id}`);
+                  setTab("pago");
+                  setError("");
+                }}
+              />
+            </div>
+            {pendientes.length === 0 ? (
+              <p className="py-6 text-center text-sm text-ink-faint">No tiene comprobantes pendientes en este filtro 🎉</p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {pendientesOrdenados.map((cp) => {
+                  const s = saldo(cp);
+                  return (
+                    <label
                       key={cp.id}
-                      className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
+                      className="flex cursor-pointer items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:bg-bg"
                     >
                       <div className="flex items-center gap-2.5">
                         <input
                           type="checkbox"
-                          checked={seleccionDetalle.has(cp.id)}
+                          checked={seleccionadas.includes(cp.id)}
                           onChange={(e) =>
-                            setSeleccionDetalle((prev) => {
-                              const next = new Set(prev);
-                              if (e.target.checked) next.add(cp.id);
-                              else next.delete(cp.id);
-                              return next;
-                            })
+                            setSeleccionadas((prev) => (e.target.checked ? [...prev, cp.id] : prev.filter((x) => x !== cp.id)))
                           }
                         />
                         <div>
@@ -531,244 +608,160 @@ export default function ClienteFicha({
                           </p>
                           <p className="text-xs text-ink-faint">
                             {cp.fecha} · {empresaCorta(cp.empresaCuit)}
-                            {parcial ? ` · abonado ${money(cp.montoPagado)}` : ""}
+                            {cp.montoPagado > 0 ? ` · saldo ${money(s)}` : ""}
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-mono font-semibold">
-                          {pagado ? money(cp.total) : `${money(s)} de ${money(cp.total)}`}
-                        </p>
-                        <span
-                          className={`text-[11px] font-semibold ${
-                            pagado ? "text-success" : parcial ? "text-warning" : "text-danger"
-                          }`}
-                        >
-                          {pagado ? "Pagado" : parcial ? "Parcial" : "Pendiente"}
-                        </span>
-                      </div>
-                    </div>
+                      <span className="font-mono font-semibold">{money(s)}</span>
+                    </label>
                   );
                 })}
               </div>
-            </>
-          )}
+            )}
 
-          <div className="mt-6">
-            <p className="mb-1.5 text-xs font-semibold text-ink-soft">
-              Pagos y notas de crédito registrados ({pagosHist.length})
-            </p>
-            {pagosHist.length === 0 ? (
-              <p className="py-3 text-center text-xs text-ink-faint">Todavía no hay pagos registrados.</p>
-            ) : (
-              <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-                {pagosHist.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-lg border border-border px-3 py-1.5 text-sm"
+            <div className="mt-4 flex items-center justify-between rounded-lg bg-bg px-3 py-2 text-sm">
+              <span className="text-ink-soft">Total seleccionado</span>
+              <span className="font-mono font-semibold">{money(seleccionTotal)}</span>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <select
+                value={formaPago}
+                onChange={(e) => setFormaPago(e.target.value)}
+                className="rounded-lg border border-border bg-bg px-2.5 py-2 text-sm text-ink-soft"
+              >
+                {["Efectivo", "Transferencia", "Tarjeta", "Cheque", "eCheq"].map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1.5 text-sm text-ink-soft">
+                <input type="checkbox" checked={descuento10} onChange={(e) => setDescuento10(e.target.checked)} />
+                Aplicar 10% off
+              </label>
+            </div>
+            {descuento10 && vencidos10.length > 0 && (
+              <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+                Ojo:{" "}
+                {vencidos10.length === 1 ? "1 comprobante elegido tiene" : `${vencidos10.length} comprobantes elegidos tienen`}{" "}
+                más de 30 días ({vencidos10.map((cp) => cp.numero).join(", ")}). El 10% vale solo dentro de los 30 días del
+                remito.
+              </p>
+            )}
+
+            <button
+              onClick={marcarSeleccionadasPagas}
+              disabled={pendientes.length === 0}
+              className="mt-3 w-full rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark disabled:opacity-40"
+            >
+              Marcar seleccionadas como pagas por completo
+            </button>
+
+            <div className="mt-5 rounded-lg border border-border p-3.5">
+              <p className={`${LABEL} mb-2`}>Registrar pago / adelanto</p>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={montoPago}
+                  onChange={(e) => setMontoPago(e.target.value)}
+                  placeholder="Importe entregado"
+                  className={FIELD}
+                />
+                <button
+                  onClick={registrarPagoParcial}
+                  disabled={pendientes.length === 0}
+                  className="whitespace-nowrap rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                >
+                  Registrar pago
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] text-ink-faint">
+                Si no seleccionás comprobantes, se reparte entre los pendientes más viejos primero.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {tab === "datos" && (
+          <div className="mt-4 flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>Razón social</label>
+              <input className={FIELD} value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>CUIT / CUIL</label>
+              <input className={FIELD} value={cuit} onChange={(e) => setCuit(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>Teléfono</label>
+              <input className={FIELD} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>Dirección</label>
+              <input className={FIELD} value={direccion} onChange={(e) => setDireccion(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>Localidad</label>
+              <input className={FIELD} value={localidad} onChange={(e) => setLocalidad(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>Condición frente al IVA</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[{ id: "", label: "Sin definir" }, ...CONDICIONES_IVA].map((c) => (
+                  <button
+                    key={c.id || "sin"}
+                    type="button"
+                    onClick={() => setCondicionIva(c.id)}
+                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                      condicionIva === c.id
+                        ? "border-copper bg-copper text-white"
+                        : "border-border bg-bg text-ink-soft hover:bg-surface"
+                    }`}
                   >
-                    <span className="text-xs text-ink-soft">
-                      {p.fecha} · {p.forma_pago}
-                    </span>
-                    <span className="font-mono font-semibold text-success">{money(p.monto)}</span>
-                  </div>
+                    {c.label}
+                  </button>
                 ))}
               </div>
+              <p className="mt-0.5 text-[11px] text-ink-faint">Se envía a ARCA al facturar a este cliente.</p>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>Tipo de comprobante que se le hace habitualmente</label>
+              <select
+                className={FIELD}
+                value={tipoComprobanteDefault}
+                onChange={(e) => setTipoComprobanteDefault(e.target.value)}
+              >
+                <option value="">Sin definir</option>
+                {Object.entries(DOC_LABELS)
+                  .filter(([k]) => !k.startsWith("nc_"))
+                  .map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.nombre}
+                    </option>
+                  ))}
+              </select>
+              <p className="mt-0.5 text-[11px] text-ink-faint">
+                Se preselecciona solo al elegir este cliente en Ventas — siempre se puede cambiar ahí.
+              </p>
+            </div>
+
+            <button
+              onClick={guardarDatos}
+              disabled={savingDatos}
+              className="mt-1 rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark disabled:opacity-60"
+            >
+              {savingDatos ? "Guardando…" : "Guardar cambios"}
+            </button>
+
+            {!cliente.esConsumidorFinal && (
+              <button
+                onClick={eliminarCliente}
+                className="rounded-lg border border-danger/30 px-4 py-2.5 text-sm font-semibold text-danger hover:bg-danger-soft"
+              >
+                Eliminar cliente
+              </button>
             )}
           </div>
-        </div>
-      )}
-
-      {tab === "pago" && (
-        <div className="mt-4">
-          <div className="mb-2 flex justify-end empty:hidden">
-            <BotonDescartar
-              visible={seleccionadas.length > 0 || !!montoPago || descuento10 || formaPago !== "Efectivo"}
-              que="este pago"
-              onDescartar={() => {
-                descartarBorrador(`ctacte:${cliente.id}`);
-                setTab("pago");
-                setError("");
-              }}
-            />
-          </div>
-          {pendientes.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-faint">
-              No tiene comprobantes pendientes en este filtro 🎉
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {pendientesOrdenados.map((cp) => {
-                const s = saldo(cp);
-                return (
-                  <label
-                    key={cp.id}
-                    className="flex cursor-pointer items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:bg-bg"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={seleccionadas.includes(cp.id)}
-                        onChange={(e) =>
-                          setSeleccionadas((prev) =>
-                            e.target.checked ? [...prev, cp.id] : prev.filter((x) => x !== cp.id),
-                          )
-                        }
-                      />
-                      <div>
-                        <p className="font-medium text-ink">
-                          {cp.tipo} — {cp.numero}
-                        </p>
-                        <p className="text-xs text-ink-faint">
-                          {cp.fecha} · {empresaCorta(cp.empresaCuit)}
-                          {cp.montoPagado > 0 ? ` · saldo ${money(s)}` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="font-mono font-semibold">{money(s)}</span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-bg px-3 py-2 text-sm">
-            <span className="text-ink-soft">Total seleccionado</span>
-            <span className="font-mono font-semibold">{money(seleccionTotal)}</span>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <select
-              value={formaPago}
-              onChange={(e) => setFormaPago(e.target.value)}
-              className="rounded-lg border border-border bg-bg px-2.5 py-2 text-sm text-ink-soft"
-            >
-              {["Efectivo", "Transferencia", "Tarjeta", "Cheque", "eCheq"].map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-            <label className="flex items-center gap-1.5 text-sm text-ink-soft">
-              <input
-                type="checkbox"
-                checked={descuento10}
-                onChange={(e) => setDescuento10(e.target.checked)}
-              />
-              Aplicar 10% off
-            </label>
-          </div>
-
-          <button
-            onClick={marcarSeleccionadasPagas}
-            disabled={pendientes.length === 0}
-            className="mt-3 w-full rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark disabled:opacity-40"
-          >
-            Marcar seleccionadas como pagas por completo
-          </button>
-
-          <div className="mt-5 rounded-lg border border-border p-3.5">
-            <p className={`${LABEL} mb-2`}>Registrar pago / adelanto</p>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                value={montoPago}
-                onChange={(e) => setMontoPago(e.target.value)}
-                placeholder="Importe entregado"
-                className={FIELD}
-              />
-              <button
-                onClick={registrarPagoParcial}
-                disabled={pendientes.length === 0}
-                className="whitespace-nowrap rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
-              >
-                Registrar pago
-              </button>
-            </div>
-            <p className="mt-1.5 text-[11px] text-ink-faint">
-              Si no seleccionás comprobantes, se reparte entre los pendientes más viejos primero.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {tab === "datos" && (
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>Razón social</label>
-            <input className={FIELD} value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>CUIT / CUIL</label>
-            <input className={FIELD} value={cuit} onChange={(e) => setCuit(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>Teléfono</label>
-            <input className={FIELD} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>Dirección</label>
-            <input className={FIELD} value={direccion} onChange={(e) => setDireccion(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>Localidad</label>
-            <input className={FIELD} value={localidad} onChange={(e) => setLocalidad(e.target.value)} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>Condición frente al IVA</label>
-            <div className="flex flex-wrap gap-1.5">
-              {[{ id: "", label: "Sin definir" }, ...CONDICIONES_IVA].map((c) => (
-                <button
-                  key={c.id || "sin"}
-                  type="button"
-                  onClick={() => setCondicionIva(c.id)}
-                  className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
-                    condicionIva === c.id ? "border-copper bg-copper text-white" : "border-border bg-bg text-ink-soft hover:bg-surface"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-0.5 text-[11px] text-ink-faint">Se envía a ARCA al facturar a este cliente.</p>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className={LABEL}>Tipo de comprobante que se le hace habitualmente</label>
-            <select
-              className={FIELD}
-              value={tipoComprobanteDefault}
-              onChange={(e) => setTipoComprobanteDefault(e.target.value)}
-            >
-              <option value="">Sin definir</option>
-              {Object.entries(DOC_LABELS)
-                .filter(([k]) => !k.startsWith("nc_"))
-                .map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.nombre}
-                  </option>
-                ))}
-            </select>
-            <p className="mt-0.5 text-[11px] text-ink-faint">
-              Se preselecciona solo al elegir este cliente en Ventas — siempre se puede cambiar ahí.
-            </p>
-          </div>
-
-          <button
-            onClick={guardarDatos}
-            disabled={savingDatos}
-            className="mt-1 rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark disabled:opacity-60"
-          >
-            {savingDatos ? "Guardando…" : "Guardar cambios"}
-          </button>
-
-          {!cliente.esConsumidorFinal && (
-            <button
-              onClick={eliminarCliente}
-              className="rounded-lg border border-danger/30 px-4 py-2.5 text-sm font-semibold text-danger hover:bg-danger-soft"
-            >
-              Eliminar cliente
-            </button>
-          )}
-        </div>
-      )}
+        )}
       </div>
 
       {recibo && <ReciboPago recibo={recibo} onClose={() => setRecibo(null)} />}

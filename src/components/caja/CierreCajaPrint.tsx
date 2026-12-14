@@ -19,7 +19,7 @@ function Fila({ a, b, fuerte }: { a: string; b: string; fuerte?: boolean }) {
 }
 
 function Reporte({ caja, lineas, arqueos }: { caja: Caja; lineas: LineaCaja[]; arqueos: Arqueo[] }) {
-  const r = caja.resumen ?? resumir(caja.fondo_inicial, lineas);
+  const r = caja.resumen?.ventasFacturado !== undefined ? caja.resumen : resumir(caja.fondo_inicial, lineas);
   const dif = caja.diferencia ?? 0;
   const billetes = caja.billetes ?? {};
   const manuales = lineas.filter((l) => l.origen === "ingreso" || l.origen === "egreso");
@@ -69,7 +69,12 @@ function Reporte({ caja, lineas, arqueos }: { caja: Caja; lineas: LineaCaja[]; a
         </div>
 
         <div>
-          <p className="mb-1 font-bold">VENDIDO Y COBRADO POR FORMA DE PAGO</p>
+          <p className="mb-1 font-bold">VENTAS DEL DÍA</p>
+          <Fila a={`Facturado (efectivo ${money(r.efectivoFacturado ?? 0)})`} b={money(r.ventasFacturado ?? 0)} />
+          <Fila a={`Sin factura / remitos (efectivo ${money(r.efectivoSinFactura ?? 0)})`} b={money(r.ventasSinFactura ?? 0)} />
+          <Fila a="TOTAL VENDIDO" b={money((r.ventasFacturado ?? 0) + (r.ventasSinFactura ?? 0))} fuerte />
+
+          <p className="mb-1 mt-4 font-bold">VENDIDO Y COBRADO POR FORMA DE PAGO</p>
           {Object.entries(r.porForma).map(([f, v]) => (
             <Fila key={f} a={ETIQUETA_FORMA[f] ?? f} b={money(v)} />
           ))}

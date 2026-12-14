@@ -76,6 +76,7 @@ export interface LineaCaja {
   forma: string; // efectivo, transferencia, tarjeta…
   importe: number; // con signo: + entra, − sale
   efectivo: boolean; // si mueve plata del cajón
+  facturado?: boolean; // ventas: factura / NC (true) o remito sin factura (false)
 }
 
 export interface ResumenCaja {
@@ -89,6 +90,11 @@ export interface ResumenCaja {
   esperado: number;
   porForma: Record<string, number>; // todo lo vendido/cobrado por forma de pago (incluye no efectivo)
   cantidadVentas: number;
+  // Ventas del día (todas las formas de pago) separadas en facturado y sin factura
+  ventasFacturado?: number;
+  ventasSinFactura?: number;
+  efectivoFacturado?: number;
+  efectivoSinFactura?: number;
 }
 
 // ---------- Billetes ----------
@@ -188,6 +194,7 @@ export async function cargarMovimientosCaja(
       forma,
       importe: total,
       efectivo: forma === "efectivo",
+      facturado: !String(v.doc_type).startsWith("remito"),
     });
   }
   for (const c of cobros) {
@@ -275,12 +282,25 @@ export function resumir(fondoInicial: number, lineas: LineaCaja[]): ResumenCaja 
     esperado: 0,
     porForma: {},
     cantidadVentas: 0,
+    ventasFacturado: 0,
+    ventasSinFactura: 0,
+    efectivoFacturado: 0,
+    efectivoSinFactura: 0,
   };
   for (const l of lineas) {
     if (l.origen === "venta" || l.origen === "cobro" || l.origen === "taller") {
       r.porForma[l.forma] = (r.porForma[l.forma] ?? 0) + l.importe;
     }
-    if (l.origen === "venta") r.cantidadVentas++;
+    if (l.origen === "venta") {
+      r.cantidadVentas++;
+      if (l.facturado) {
+        r.ventasFacturado! += l.importe;
+        if (l.efectivo) r.efectivoFacturado! += l.importe;
+      } else {
+        r.ventasSinFactura! += l.importe;
+        if (l.efectivo) r.efectivoSinFactura! += l.importe;
+      }
+    }
     if (!l.efectivo) continue;
     if (l.origen === "venta") r.ventasEfectivo += l.importe;
     else if (l.origen === "cobro") r.cobrosEfectivo += l.importe;

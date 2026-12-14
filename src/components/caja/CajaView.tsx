@@ -457,6 +457,26 @@ export default function CajaView({
         </div>
       </div>
 
+      {/* Facturado / sin factura */}
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        {[
+          { t: "Facturado", v: resumen.ventasFacturado ?? 0, e: resumen.efectivoFacturado ?? 0, c: "" },
+          { t: "Sin factura (remitos)", v: resumen.ventasSinFactura ?? 0, e: resumen.efectivoSinFactura ?? 0, c: "" },
+          {
+            t: "Total vendido",
+            v: (resumen.ventasFacturado ?? 0) + (resumen.ventasSinFactura ?? 0),
+            e: (resumen.efectivoFacturado ?? 0) + (resumen.efectivoSinFactura ?? 0),
+            c: "border-ink/30",
+          },
+        ].map((x) => (
+          <div key={x.t} className={`rounded-[var(--radius-app)] border border-border bg-surface p-4 ${x.c}`}>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">{x.t}</p>
+            <p className="mt-1 font-mono text-xl font-bold text-ink">{money(x.v)}</p>
+            <p className="text-xs text-ink-soft">en efectivo {money(x.e)}</p>
+          </div>
+        ))}
+      </div>
+
       {/* Por forma de pago */}
       <div className="mb-4 rounded-[var(--radius-app)] border border-border bg-surface p-4">
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
