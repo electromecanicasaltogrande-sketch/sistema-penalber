@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   buscarArticulosPaginado,
+  buscarArticulosParecidos,
   listarMarcasDistintas,
   listarRubrosDistintos,
 } from "@/lib/articulos/search";
@@ -34,6 +35,7 @@ export default function ArticulosView({
 }) {
   const [articulos, setArticulos] = useState(initialArticulos);
   const [total, setTotal] = useState(initialTotal);
+  const [sonParecidos, setSonParecidos] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [cargando, setCargando] = useState(false);
 
@@ -48,9 +50,7 @@ export default function ArticulosView({
 
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedDetalle, setSelectedDetalle] = useState<Record<string, Articulo>>({});
-  const [modal, setModal] = useState<{ mode: "new" } | { mode: "edit"; articulo: Articulo } | null>(
-    null,
-  );
+  const [modal, setModal] = useState<{ mode: "new" } | { mode: "edit"; articulo: Articulo } | null>(null);
   const [zoomed, setZoomed] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
 
@@ -68,6 +68,18 @@ export default function ArticulosView({
       TAMANO_PAGINA,
       { campo: sortField, ascendente: sortDir === 1 },
     );
+    // Nada exacto: búsqueda tolerante a errores de tipeo
+    if (total_ === 0 && pagina === 0 && search.trim().length >= 3) {
+      const parecidos = await buscarArticulosParecidos(supabase, search, TAMANO_PAGINA);
+      if (parecidos.length > 0) {
+        setArticulos(parecidos);
+        setTotal(parecidos.length);
+        setSonParecidos(true);
+        setCargando(false);
+        return;
+      }
+    }
+    setSonParecidos(false);
     setArticulos(pagina_);
     setTotal(total_);
     setCargando(false);
@@ -90,12 +102,10 @@ export default function ArticulosView({
 
   useEffect(() => {
     const supabase = createClient();
-    Promise.all([listarRubrosDistintos(supabase), listarMarcasDistintas(supabase)]).then(
-      ([rubros, marcas]) => {
-        setRubrosDisponibles(rubros);
-        setMarcasDisponibles(marcas);
-      },
-    );
+    Promise.all([listarRubrosDistintos(supabase), listarMarcasDistintas(supabase)]).then(([rubros, marcas]) => {
+      setRubrosDisponibles(rubros);
+      setMarcasDisponibles(marcas);
+    });
   }, []);
 
   // Cualquier alta/edición/baja (desde esta pestaña o desde otra —
@@ -162,9 +172,7 @@ export default function ArticulosView({
 
   function toggleSelectAllVisible(checked: boolean) {
     const visibles = articulos.map((a) => a.codigo);
-    setSelected((prev) =>
-      checked ? [...new Set([...prev, ...visibles])] : prev.filter((c) => !visibles.includes(c)),
-    );
+    setSelected((prev) => (checked ? [...new Set([...prev, ...visibles])] : prev.filter((c) => !visibles.includes(c))));
     setSelectedDetalle((prev) => {
       const next = { ...prev };
       if (checked) {
@@ -202,15 +210,20 @@ export default function ArticulosView({
         </button>
 
         {puedeEditar && (
-        <button
-          onClick={() => setModal({ mode: "new" })}
-          className="rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark"
-        >
-          + Nuevo artículo
-        </button>
+          <button
+            onClick={() => setModal({ mode: "new" })}
+            className="rounded-lg bg-copper px-4 py-2.5 text-sm font-semibold text-white hover:bg-copper-dark"
+          >
+            + Nuevo artículo
+          </button>
         )}
       </div>
 
+      {sonParecidos && !cargando && (
+        <p className="mb-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">
+          No encontré “{search.trim()}” tal cual. Te muestro los artículos más parecidos.
+        </p>
+      )}
       <div className="overflow-x-auto rounded-[var(--radius-app)] border border-border bg-surface">
         <table className="w-full text-sm">
           <thead>
@@ -239,7 +252,11 @@ export default function ArticulosView({
             {articulos.map((a) => (
               <tr key={a.id} className="border-b border-border last:border-none">
                 <td className="px-2.5 py-2.5">
-                  <input type="checkbox" checked={selected.includes(a.codigo)} onChange={(e) => toggleSelect(a, e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(a.codigo)}
+                    onChange={(e) => toggleSelect(a, e.target.checked)}
+                  />
                 </td>
                 <td className="px-2.5 py-2.5">
                   {a.fotoUrl ? (
@@ -270,14 +287,14 @@ export default function ArticulosView({
                   </span>
                 </td>
                 {puedeEditar && (
-                <td className="px-2.5 py-2.5">
-                  <button
-                    onClick={() => setModal({ mode: "edit", articulo: a })}
-                    className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-ink-soft hover:bg-bg"
-                  >
-                    Editar
-                  </button>
-                </td>
+                  <td className="px-2.5 py-2.5">
+                    <button
+                      onClick={() => setModal({ mode: "edit", articulo: a })}
+                      className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-ink-soft hover:bg-bg"
+                    >
+                      Editar
+                    </button>
+                  </td>
                 )}
               </tr>
             ))}
@@ -343,29 +360,29 @@ export default function ArticulosView({
 
       {printing && (
         <PrintPortal>
-        <div className="bg-white p-8">
-          <h2 className="mb-4 font-[family-name:var(--font-display)] text-lg font-bold">Listado de artículos</h2>
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-black/30 text-left">
-                <th className="py-1.5">Código</th>
-                <th className="py-1.5">Marca</th>
-                <th className="py-1.5">Rubro</th>
-                <th className="py-1.5 text-right">Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {selectedItems.map((a) => (
-                <tr key={a.id} className="border-b border-black/10">
-                  <td className="py-1.5">{a.codigo}</td>
-                  <td className="py-1.5">{a.marca}</td>
-                  <td className="py-1.5">{a.rubro}</td>
-                  <td className="py-1.5 text-right">{a.stock}</td>
+          <div className="bg-white p-8">
+            <h2 className="mb-4 font-[family-name:var(--font-display)] text-lg font-bold">Listado de artículos</h2>
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-black/30 text-left">
+                  <th className="py-1.5">Código</th>
+                  <th className="py-1.5">Marca</th>
+                  <th className="py-1.5">Rubro</th>
+                  <th className="py-1.5 text-right">Stock</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {selectedItems.map((a) => (
+                  <tr key={a.id} className="border-b border-black/10">
+                    <td className="py-1.5">{a.codigo}</td>
+                    <td className="py-1.5">{a.marca}</td>
+                    <td className="py-1.5">{a.rubro}</td>
+                    <td className="py-1.5 text-right">{a.stock}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </PrintPortal>
       )}
     </div>

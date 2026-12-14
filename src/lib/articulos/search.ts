@@ -20,15 +20,11 @@ const MAX_PALABRAS_BUSQUEDA = 6;
 // OR: cada .or() adicional en supabase-js se combina con AND respecto a los
 // anteriores.
 function aplicarBusquedaTexto<T extends { or: (f: string) => T }>(query: T, texto: string): T {
-  const palabras = texto
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, MAX_PALABRAS_BUSQUEDA);
+  const palabras = texto.trim().split(/\s+/).filter(Boolean).slice(0, MAX_PALABRAS_BUSQUEDA);
   for (const palabra of palabras) {
     const patron = `%${escaparPatronIlike(palabra)}%`;
     query = query.or(
-      `codigo.ilike.${patron},descripcion.ilike.${patron},marca.ilike.${patron},codigo_barras.ilike.${patron}`,
+      `codigo.ilike.${patron},descripcion.ilike.${patron},marca.ilike.${patron},rubro.ilike.${patron},codigo_barras.ilike.${patron}`,
     );
   }
   return query;
@@ -37,16 +33,38 @@ function aplicarBusquedaTexto<T extends { or: (f: string) => T }>(query: T, text
 // Igual que aplicarBusquedaTexto pero restringido a una sola columna: cada
 // palabra tiene que aparecer en ESE campo (encadenar .ilike() en la misma
 // columna también se combina con AND).
-function aplicarPalabrasEnCampo<T extends { ilike: (c: string, p: string) => T }>(
-  query: T,
-  campo: string,
-  texto: string,
-): T {
+function aplicarPalabrasEnCampo<T extends { ilike: (c: string, p: string) => T }>(query: T, campo: string, texto: string): T {
   const palabras = texto.trim().split(/\s+/).filter(Boolean).slice(0, MAX_PALABRAS_BUSQUEDA);
   for (const palabra of palabras) {
     query = query.ilike(campo, `%${escaparPatronIlike(palabra)}%`);
   }
   return query;
+}
+
+// Cada palabra tiene que aparecer en alguno de esos campos (descripción, marca o rubro):
+// "alternador bosch" o "arranque" (rubro) encuentran lo mismo que escribiendo la descripción.
+function aplicarPalabrasEnCampos<T extends { or: (f: string) => T }>(query: T, campos: string[], texto: string): T {
+  const palabras = texto.trim().split(/\s+/).filter(Boolean).slice(0, MAX_PALABRAS_BUSQUEDA);
+  for (const palabra of palabras) {
+    const patron = `%${escaparPatronIlike(palabra)}%`;
+    query = query.or(campos.map((c) => `${c}.ilike.${patron}`).join(","));
+  }
+  return query;
+}
+
+// Búsqueda tolerante a errores de tipeo ("alternadro", "bosh", "arrnque"): se usa cuando la
+// búsqueda normal no encuentra nada. Necesita la migración 0021; si no está, devuelve [].
+export async function buscarArticulosParecidos(
+  supabase: SupabaseClient<Database>,
+  texto: string,
+  limite = 20,
+): Promise<Articulo[]> {
+  const t = texto.trim();
+  if (t.length < 3) return [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).rpc("buscar_articulos_parecidos", { p_texto: t, p_limite: limite });
+  if (error || !data) return [];
+  return (data as ArticuloRow[]).map(fromRow);
 }
 
 export interface FiltrosBusquedaArticulo {
@@ -76,7 +94,7 @@ export async function buscarArticulosAvanzado(
 
   let query = supabase.from("articulos").select(COLUMNAS_ARTICULO).order("codigo").limit(limite);
   if (codigo) query = aplicarPalabrasEnCampo(query, "codigo", codigo);
-  if (descripcion.length >= 2) query = aplicarPalabrasEnCampo(query, "descripcion", descripcion);
+  if (descripcion.length >= 2) query = aplicarPalabrasEnCampos(query, ["descripcion", "marca", "rubro"], descripcion);
   if (rubros.length > 0) query = query.in("rubro", rubros);
   if (marcas.length > 0) query = query.in("marca", marcas);
 
@@ -86,10 +104,7 @@ export async function buscarArticulosAvanzado(
 
 // Código de barras exacto, o código de artículo exacto (sin importar
 // mayúsculas/minúsculas) — usado al escanear o al tipear el código completo.
-export async function buscarArticuloExacto(
-  supabase: SupabaseClient<Database>,
-  termino: string,
-): Promise<Articulo | null> {
+export async function buscarArticuloExacto(supabase: SupabaseClient<Database>, termino: string): Promise<Articulo | null> {
   const term = termino.trim();
   if (!term) return null;
 
@@ -105,11 +120,7 @@ export async function buscarArticuloExacto(
   // compartir el mismo código) — si hay más de un resultado no elegimos
   // ninguno solo, para no agregar por error el de la marca equivocada; que
   // el cajero lo elija a mano de la lista de resultados.
-  const { data: porCodigo } = await supabase
-    .from("articulos")
-    .select(COLUMNAS_ARTICULO)
-    .ilike("codigo", term)
-    .limit(2);
+  const { data: porCodigo } = await supabase.from("articulos").select(COLUMNAS_ARTICULO).ilike("codigo", term).limit(2);
   const filas = (porCodigo as unknown as ArticuloRow[] | null) ?? [];
   if (filas.length === 1) return fromRow(filas[0]);
 
@@ -118,10 +129,7 @@ export async function buscarArticuloExacto(
 
 // Trae los artículos completos para un conjunto puntual de códigos (p.ej.
 // las líneas de un carrito al confirmar una venta) sin traer el catálogo.
-export async function buscarArticulosPorCodigos(
-  supabase: SupabaseClient<Database>,
-  codigos: string[],
-): Promise<Articulo[]> {
+export async function buscarArticulosPorCodigos(supabase: SupabaseClient<Database>, codigos: string[]): Promise<Articulo[]> {
   const unicos = [...new Set(codigos.filter(Boolean))];
   if (unicos.length === 0) return [];
   const { data } = await supabase.from("articulos").select(COLUMNAS_ARTICULO).in("codigo", unicos);
@@ -133,10 +141,7 @@ export async function buscarArticulosPorCodigos(
 // (el filtro .in() de PostgREST tiene un límite práctico de tamaño de URL).
 const TAMANO_TANDA_IN = 300;
 
-export async function codigosExistentes(
-  supabase: SupabaseClient<Database>,
-  codigos: string[],
-): Promise<Set<string>> {
+export async function codigosExistentes(supabase: SupabaseClient<Database>, codigos: string[]): Promise<Set<string>> {
   const unicos = [...new Set(codigos.filter(Boolean))];
   const existentes = new Set<string>();
   for (let i = 0; i < unicos.length; i += TAMANO_TANDA_IN) {

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   buscarArticuloExacto,
   buscarArticulosAvanzado,
+  buscarArticulosParecidos,
   listarMarcasDistintas,
   listarRubrosDistintos,
 } from "@/lib/articulos/search";
@@ -42,25 +43,32 @@ export default function BuscadorArticulos({
   const [rubrosDisponibles, setRubrosDisponibles] = useState<string[]>([]);
   const [marcasDisponibles, setMarcasDisponibles] = useState<string[]>([]);
   const [resultados, setResultados] = useState<Articulo[]>([]);
+  const [sonParecidos, setSonParecidos] = useState(false);
   const codigoRef = useRef<HTMLInputElement>(null);
   const [escaneando, setEscaneando] = useState(false);
   const [avisoEscaneo, setAvisoEscaneo] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
-    Promise.all([listarRubrosDistintos(supabase), listarMarcasDistintas(supabase)]).then(
-      ([r, m]) => {
-        setRubrosDisponibles(r);
-        setMarcasDisponibles(m);
-      },
-    );
+    Promise.all([listarRubrosDistintos(supabase), listarMarcasDistintas(supabase)]).then(([r, m]) => {
+      setRubrosDisponibles(r);
+      setMarcasDisponibles(m);
+    });
   }, []);
 
   useEffect(() => {
     const t = setTimeout(async () => {
       const supabase = createClient();
       const encontrados = await buscarArticulosAvanzado(supabase, { codigo, descripcion, rubros, marcas });
+      // Nada exacto: se prueba con una búsqueda que tolera errores de tipeo
+      if (encontrados.length === 0 && !codigo.trim() && descripcion.trim().length >= 3) {
+        const parecidos = await buscarArticulosParecidos(supabase, descripcion);
+        setResultados(parecidos);
+        setSonParecidos(parecidos.length > 0);
+        return;
+      }
       setResultados(encontrados);
+      setSonParecidos(false);
     }, 250);
     return () => clearTimeout(t);
   }, [codigo, descripcion, rubros, marcas]);
@@ -93,18 +101,21 @@ export default function BuscadorArticulos({
 
   // Lo leído con la cámara se busca como código de barras o código; si no hay uno exacto,
   // queda escrito en el buscador para elegir de la lista (p. ej. mismo código en dos marcas).
-  const alEscanear = useCallback(async (texto: string) => {
-    setEscaneando(false);
-    const supabase = createClient();
-    const exacto = await buscarArticuloExacto(supabase, texto);
-    if (exacto) {
-      setAvisoEscaneo("");
-      onSelect(exacto);
-      return;
-    }
-    setCodigo(texto);
-    setAvisoEscaneo(`Se leyó "${texto}". No hay un artículo exacto con ese código: elegilo de la lista si aparece.`);
-  }, [onSelect]);
+  const alEscanear = useCallback(
+    async (texto: string) => {
+      setEscaneando(false);
+      const supabase = createClient();
+      const exacto = await buscarArticuloExacto(supabase, texto);
+      if (exacto) {
+        setAvisoEscaneo("");
+        onSelect(exacto);
+        return;
+      }
+      setCodigo(texto);
+      setAvisoEscaneo(`Se leyó "${texto}". No hay un artículo exacto con ese código: elegilo de la lista si aparece.`);
+    },
+    [onSelect],
+  );
 
   return (
     <div>
@@ -123,7 +134,7 @@ export default function BuscadorArticulos({
           value={descripcion}
           onChange={(e) => setDescripcion(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && agregarPorEnter()}
-          placeholder="Buscar por descripción…"
+          placeholder="Descripción, marca o rubro…"
           className={FIELD_BASE}
         />
         {conCamara && (
@@ -137,7 +148,17 @@ export default function BuscadorArticulos({
             title="Escanear código con la cámara"
             className="flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-ink hover:bg-bg"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" />
             </svg>
             <span className="sm:hidden">Escanear con la cámara</span>
@@ -153,6 +174,11 @@ export default function BuscadorArticulos({
 
       {resultados.length > 0 && (
         <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-border bg-surface shadow-sm">
+          {sonParecidos && (
+            <p className="border-b border-border bg-warning-soft px-3 py-1.5 text-xs font-medium text-warning">
+              No encontré “{descripcion.trim()}” tal cual. ¿Quisiste decir alguno de estos?
+            </p>
+          )}
           {resultados.map((a) => (
             <button
               key={a.id}
