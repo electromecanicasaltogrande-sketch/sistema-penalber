@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useRef, useState } from "react";
 import { money } from "@/lib/format";
 import type { Empresa } from "@/lib/empresas";
@@ -271,35 +272,38 @@ function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) 
         {paginas > 1 ? ` — Hoja ${pagina} de ${paginas}` : ""}
       </div>
       <div className="flex items-start justify-between border-b line-40 pb-2">
-        <div className="w-[36%]">
-          <p className="font-bold">{emp.razonSocial}</p>
-          <p className="mt-1 leading-snug ink-70">
-            {emp.titular.toUpperCase()}
-            <br />
-            {emp.domicilio}
-            <br />
-            Tel.: {emp.telefono}
-            {emp.email && (
-              <>
-                <br />
-                e-mail: {emp.email}
-              </>
-            )}
-            {emp.whatsapp && (
-              <>
-                <br />
-                WhatsApp {emp.whatsapp}
-              </>
-            )}
-            <br />
-            {emp.condicionIva}
-          </p>
+        <div className="flex w-[44%] items-start gap-2.5">
+          <Logo className={compacto ? "h-14" : "h-[72px]"} />
+          <div className="min-w-0">
+            <p className="font-bold">{emp.razonSocial}</p>
+            <p className="mt-1 leading-snug ink-70">
+              {emp.titular.toUpperCase()}
+              <br />
+              {emp.domicilio}
+              <br />
+              Tel.: {emp.telefono}
+              {emp.email && (
+                <>
+                  <br />
+                  e-mail: {emp.email}
+                </>
+              )}
+              {emp.whatsapp && (
+                <>
+                  <br />
+                  WhatsApp {emp.whatsapp}
+                </>
+              )}
+              <br />
+              {emp.condicionIva}
+            </p>
+          </div>
         </div>
         <div className="flex w-14 flex-col items-center border line-50 py-1 text-center">
           <span className="text-2xl font-bold">{info.letra}</span>
           <span className="text-[8px]">COD.{codTipo.padStart(2, "0")}</span>
         </div>
-        <div className="w-[36%] text-right">
+        <div className="w-[44%] text-right">
           <p className="font-bold uppercase">{info.nombre.replace(/^Nota de Crédito.*/, "Nota de Crédito")}</p>
           <p>N° {numero}</p>
           <p className="mt-1">CUIT: {emp.cuit}</p>

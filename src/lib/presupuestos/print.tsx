@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { descargarComoPDF } from "@/lib/print-pdf";
@@ -24,11 +25,14 @@ function Contenido({ doc }: { doc: PresupuestoPrintData }) {
   return (
     <div className="bg-white p-8 text-black">
       <div className="flex items-start justify-between border-b line-40 pb-3">
-        <div>
-          <p className="font-bold">Electrotécnica Peñalber</p>
-          <p className="text-xs ink-70">Tavella 1487, Concordia, Entre Ríos</p>
+        <div className="flex items-center gap-3">
+          <Logo className="h-[72px]" />
+          <div>
+            <p className="font-bold">Electrotécnica Peñalber</p>
+            <p className="text-xs ink-70">Tavella 1487, Concordia, Entre Ríos</p>
+          </div>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 whitespace-nowrap pl-3 text-right">
           <p className="font-bold">PRESUPUESTO N° {doc.numero}</p>
           <p className="text-xs">Fecha: {doc.fecha}</p>
         </div>

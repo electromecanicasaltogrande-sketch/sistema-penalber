@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useActionState } from "react";
 import { login } from "./actions";
 
@@ -17,10 +18,10 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm rounded-[var(--radius-app)] border border-border bg-surface p-8 shadow-sm">
-        <h1 className="font-[family-name:var(--font-display)] text-xl font-bold text-ink">
-          Electrotécnica Peñalber
+        <h1 className="flex justify-center">
+          <Logo className="h-36" />
         </h1>
-        <p className="mt-1 text-sm text-ink-faint">
+        <p className="mt-4 text-center text-sm text-ink-faint">
           Sistema de gestión — iniciá sesión
         </p>
 

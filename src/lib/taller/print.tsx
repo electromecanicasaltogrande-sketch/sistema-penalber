@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { descargarComoPDF } from "@/lib/print-pdf";
@@ -24,13 +25,13 @@ function Contenido({ doc }: { doc: ReciboTallerData }) {
     <div className="bg-white p-8 text-black">
       <div className="flex items-start justify-between border-b line-40 pb-3">
         <div>
-          <p className="font-bold">Electrotécnica Peñalber — Taller</p>
+          <Logo className="h-[72px]" />
+          <p className="mt-1.5 text-xs font-bold">Taller</p>
           <p className="text-xs ink-70">Tavella 1487, Concordia, Entre Ríos</p>
         </div>
-        <div className="text-right">
-          <p className="font-bold">
-            {doc.titulo} N° {doc.numero}
-          </p>
+        <div className="pl-3 text-right">
+          <p className="font-bold">{doc.titulo}</p>
+          <p className="whitespace-nowrap font-bold">N° {doc.numero}</p>
           <p className="text-xs">Fecha: {doc.fecha}</p>
         </div>
       </div>

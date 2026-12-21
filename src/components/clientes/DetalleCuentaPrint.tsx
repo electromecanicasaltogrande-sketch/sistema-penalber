@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { descargarComoPDF } from "@/lib/print-pdf";
@@ -29,10 +30,13 @@ function Contenido({ doc }: { doc: DetalleCuentaData }) {
         {doc.fecha} {doc.hora ?? ""}
       </p>
       <div className="flex items-start justify-between border-b line-40 pb-3">
-        <div>
-          <p className="font-bold">{emp.domicilio}</p>
-          {emp.whatsapp && <p className="ink-70">{emp.whatsapp}</p>}
-          {emp.email && <p className="ink-70">{emp.email}</p>}
+        <div className="flex items-center gap-3">
+          <Logo className="h-[72px]" />
+          <div>
+            <p className="font-bold">{emp.domicilio}</p>
+            {emp.whatsapp && <p className="ink-70">{emp.whatsapp}</p>}
+            {emp.email && <p className="ink-70">{emp.email}</p>}
+          </div>
         </div>
         <p className="text-lg font-bold">Estado de Deuda</p>
       </div>
@@ -68,9 +72,7 @@ function Contenido({ doc }: { doc: DetalleCuentaData }) {
       </table>
 
       <div className="mt-3 flex justify-end">
-        <div className="w-64 border-t line-40 pt-1.5 text-right text-base font-bold">
-          Saldo Total {totalDeuda.toFixed(2)}
-        </div>
+        <div className="w-64 border-t line-40 pt-1.5 text-right text-base font-bold">Saldo Total {totalDeuda.toFixed(2)}</div>
       </div>
     </div>
   );
@@ -89,10 +91,7 @@ export default function DetalleCuentaPrint({ doc, onClose }: { doc: DetalleCuent
     if (!previewRef.current) return;
     setGuardando(true);
     try {
-      await descargarComoPDF(
-        previewRef.current,
-        `Detalle_Cuenta_${doc.clienteNombre.replace(/\s+/g, "_")}.pdf`,
-      );
+      await descargarComoPDF(previewRef.current, `Detalle_Cuenta_${doc.clienteNombre.replace(/\s+/g, "_")}.pdf`);
     } finally {
       setGuardando(false);
     }

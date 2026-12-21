@@ -1,5 +1,6 @@
 "use client";
 
+import { Simbolo } from "@/components/ui/Logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Rol } from "@/lib/auth/types";
@@ -32,10 +33,8 @@ export default function Sidebar({
         }`}
       >
         <div className="mb-3 flex items-center gap-2.5 px-2 pb-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-accent text-ink">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
-            </svg>
+          <span className="flex h-11 w-[68px] shrink-0 items-center justify-center rounded-[14px] bg-white">
+            <Simbolo className="h-8" />
           </span>
           <span>
             <span className="titulo-display block text-[19px] font-semibold leading-tight text-white">Peñalber</span>

@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   description: "Sistema de gestión interno de Electrotécnica Peñalber",
   applicationName: "Peñalber",
   appleWebApp: { capable: true, title: "Peñalber", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { apple: "/icons/ep-apple-180.png" },
 };
 
 export const viewport: Viewport = {

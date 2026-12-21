@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { descargarComoPDF } from "@/lib/print-pdf";
@@ -27,9 +28,12 @@ function Reporte({ caja, lineas, arqueos }: { caja: Caja; lineas: LineaCaja[]; a
   return (
     <div className="w-[194mm] min-h-[250mm] bg-white p-8 text-[11px] text-black">
       <div className="mb-3 flex items-start justify-between border-b line-70 pb-2">
-        <div>
-          <h1 className="text-lg font-bold">CIERRE DE CAJA</h1>
-          <p>Electrotécnica Peñalber</p>
+        <div className="flex items-center gap-3">
+          <Logo className="h-16" />
+          <div>
+            <h1 className="text-lg font-bold">CIERRE DE CAJA</h1>
+            <p>Electrotécnica Peñalber</p>
+          </div>
         </div>
         <div className="text-right">
           <p className="font-bold">{fecha(caja.abierta_en)}</p>

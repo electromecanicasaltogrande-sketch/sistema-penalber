@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/ui/Logo";
 import { useRef, useState } from "react";
 import { money } from "@/lib/format";
 import { descargarComoPDF } from "@/lib/print-pdf";
@@ -36,29 +37,32 @@ function Contenido({ recibo }: { recibo: ReciboData }) {
   return (
     <div className="bg-white p-8 text-[12px] text-black">
       <div className="flex items-start justify-between border-b line-40 pb-3">
-        <div className="w-1/3">
-          <p className="font-bold">{emp.razonSocial}</p>
-          <p className="mt-1 leading-snug ink-70">
-            {emp.titular.toUpperCase()}
-            <br />
-            {emp.domicilio}
-            <br />
-            Tel.: {emp.telefono}
-            {emp.email && (
-              <>
-                <br />
-                e-mail: {emp.email}
-              </>
-            )}
-            {emp.whatsapp && (
-              <>
-                <br />
-                WhatsApp {emp.whatsapp}
-              </>
-            )}
-            <br />
-            {emp.condicionIva}
-          </p>
+        <div className="w-[42%]">
+          <Logo className="mb-2 h-[72px]" />
+          <div>
+            <p className="font-bold">{emp.razonSocial}</p>
+            <p className="mt-1 leading-snug ink-70">
+              {emp.titular.toUpperCase()}
+              <br />
+              {emp.domicilio}
+              <br />
+              Tel.: {emp.telefono}
+              {emp.email && (
+                <>
+                  <br />
+                  e-mail: {emp.email}
+                </>
+              )}
+              {emp.whatsapp && (
+                <>
+                  <br />
+                  WhatsApp {emp.whatsapp}
+                </>
+              )}
+              <br />
+              {emp.condicionIva}
+            </p>
+          </div>
         </div>
         <div className="flex w-16 flex-col items-center border line-50 py-1 text-center">
           <span className="text-2xl font-bold">X</span>
@@ -161,9 +165,7 @@ export default function ReciboPago({ recibo, onClose }: { recibo: ReciboData; on
             ✕
           </button>
           <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-            <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-ink">
-              {recibo.titulo}
-            </h2>
+            <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-ink">{recibo.titulo}</h2>
             <span className="text-xs text-ink-faint">Ya se guardó en el sistema</span>
           </div>
 
