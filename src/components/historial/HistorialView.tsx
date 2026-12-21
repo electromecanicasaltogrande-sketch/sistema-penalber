@@ -8,7 +8,7 @@ import { empresaCorta } from "@/lib/empresas";
 import { buildComprobanteDoc, eliminarVenta, type VentaRow } from "@/lib/ventas/historial";
 import ComprobantePrint, { type ComprobanteDocData } from "@/lib/ventas/print";
 
-type TipoFiltro = "" | "factura" | "remito" | "nc";
+type TipoFiltro = "" | "factura" | "contado" | "remito" | "nc";
 
 const PAGINA = 300;
 const COLUMNAS =
@@ -51,6 +51,7 @@ export default function HistorialView({
     if (dd) q = q.gte("creado_en", dd + "T00:00:00-03:00");
     if (hh) q = q.lte("creado_en", hh + "T23:59:59-03:00");
     if (tipo === "factura") q = q.in("doc_type", ["factura_a", "factura_b", "factura_c"]);
+    if (tipo === "contado") q = q.eq("doc_type", "contado_x");
     if (tipo === "remito") q = q.eq("doc_type", "remito_r");
     if (tipo === "nc") q = q.in("doc_type", ["nc_a", "nc_b"]);
     const { data } = await q;
@@ -123,6 +124,7 @@ export default function HistorialView({
         <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoFiltro)} className={FIELD}>
           <option value="">Todos los tipos</option>
           <option value="factura">Facturas</option>
+          <option value="contado">Comprobantes de contado</option>
           <option value="remito">Remitos</option>
           <option value="nc">Notas de crédito</option>
         </select>

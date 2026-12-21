@@ -8,7 +8,8 @@ import { money } from "@/lib/format";
 import { buscarArticuloExacto, buscarArticulosAvanzado, buscarArticulosParecidos } from "@/lib/articulos/search";
 import type { Articulo } from "@/lib/articulos/types";
 import { clienteFromRow, type Cliente, type ClienteRow } from "@/lib/clientes/types";
-import type { CartItem } from "@/lib/ventas/types";
+import { CONDICIONES_IVA } from "@/lib/clientes/documento";
+import { docSugerido, type CartItem, type CondicionPago } from "@/lib/ventas/types";
 
 // Página "todo en uno": un buscador para artículos y clientes, con acciones directas
 // (agregar a la venta o al presupuesto, cobrar, vender), lo que está en curso y accesos rápidos.
@@ -42,7 +43,7 @@ function agregarAlCarrito(pantalla: "ventas" | "presupuestos", a: Articulo, prec
 }
 
 const ACCESOS = [
-  { href: "/ventas", t: "Nueva venta", d: "Factura o remito", e: "🧾" },
+  { href: "/ventas", t: "Nueva venta", d: "Contado, factura o remito", e: "🧾" },
   { href: "/presupuestos", t: "Presupuesto", d: "Cotizar a un cliente", e: "📝" },
   { href: "/clientes", t: "Cuentas corrientes", d: "Saldos y cobros", e: "👥" },
   { href: "/caja", t: "Caja", d: "Arqueo y cierre", e: "💵" },
@@ -155,13 +156,16 @@ export default function InicioView() {
     // Mismas reglas que al elegir el cliente dentro de Ventas
     const docActual = leer<string>("ventas:docType", "factura_b");
     if (!docActual.startsWith("nc_")) {
+      let pago = leer<CondicionPago>("ventas:pago", "efectivo");
       if (c.esConsumidorFinal) {
         guardar("ventas:empresa", 0);
-        if (leer<string>("ventas:pago", "efectivo") === "cta_cte") guardar("ventas:pago", "efectivo");
-        guardar("ventas:docType", leer<string>("ventas:pago", "efectivo") === "efectivo" ? "remito_r" : "factura_b");
-      } else if (c.tipoComprobanteDefault) {
-        guardar("ventas:docType", c.tipoComprobanteDefault);
+        if (pago === "cta_cte") {
+          pago = "efectivo";
+          guardar("ventas:pago", pago);
+        }
       }
+      const llevaA = !!CONDICIONES_IVA.find((x) => x.id === c.condicionIva)?.facturaA;
+      guardar("ventas:docType", docSugerido(pago, c.esConsumidorFinal ? null : c.tipoComprobanteDefault, llevaA));
     }
     router.push("/ventas");
   }

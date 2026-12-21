@@ -1,4 +1,4 @@
-export type DocType = "factura_a" | "factura_b" | "factura_c" | "remito_r" | "nc_a" | "nc_b";
+export type DocType = "factura_a" | "factura_b" | "factura_c" | "contado_x" | "remito_r" | "nc_a" | "nc_b";
 export type CondicionPago = "efectivo" | "transferencia" | "tarjeta" | "cheque" | "echeq" | "cta_cte";
 
 export interface DocInfo {
@@ -31,10 +31,17 @@ export const DOC_LABELS: Record<DocType, DocInfo> = {
     prefijo: "FC C",
     letra: "C",
   },
+  contado_x: {
+    nombre: "Comprobante de contado",
+    hasCae: false,
+    hint: "Venta pagada en efectivo, sin factura. Si el cliente pide factura, cambialo acá.",
+    prefijo: "CONT X",
+    letra: "X",
+  },
   remito_r: {
     nombre: "Remito R",
     hasCae: false,
-    hint: "Sin IVA discriminado, no se emite a ARCA — queda como comprobante interno",
+    hint: "Para ventas a cuenta corriente — no se emite a ARCA",
     prefijo: "REM R",
     letra: "R",
   },
@@ -72,3 +79,23 @@ export const FORMAS_PAGO: { id: CondicionPago; label: string }[] = [
   { id: "echeq", label: "eCheq" },
   { id: "cta_cte", label: "Cuenta Corriente" },
 ];
+
+// ---------- Qué comprobante corresponde a cada forma de pago ----------
+// Efectivo: comprobante de contado o factura. Cuenta corriente: remito o factura.
+// Transferencia, tarjeta, cheque y eCheq: siempre factura.
+
+const esFactura = (t: string | null | undefined) => !!t && t.startsWith("factura_");
+const esNotaCredito = (t: string) => t.startsWith("nc_");
+
+export function docPermitido(doc: DocType, pago: CondicionPago): boolean {
+  if (esFactura(doc) || esNotaCredito(doc)) return true;
+  return doc === "contado_x" ? pago === "efectivo" : pago === "cta_cte";
+}
+
+// Comprobante que se elige solo. Si el cliente habitualmente lleva factura, se respeta.
+export function docSugerido(pago: CondicionPago, habitual?: string | null, llevaFacturaA = false): DocType {
+  if (esFactura(habitual)) return habitual as DocType;
+  if (pago === "efectivo") return "contado_x";
+  if (pago === "cta_cte") return "remito_r";
+  return llevaFacturaA ? "factura_a" : "factura_b";
+}

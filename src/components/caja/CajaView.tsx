@@ -461,7 +461,7 @@ export default function CajaView({
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         {[
           { t: "Facturado", v: resumen.ventasFacturado ?? 0, e: resumen.efectivoFacturado ?? 0, c: "" },
-          { t: "Sin factura (remitos)", v: resumen.ventasSinFactura ?? 0, e: resumen.efectivoSinFactura ?? 0, c: "" },
+          { t: "Sin factura (contado y remitos)", v: resumen.ventasSinFactura ?? 0, e: resumen.efectivoSinFactura ?? 0, c: "" },
           {
             t: "Total vendido",
             v: (resumen.ventasFacturado ?? 0) + (resumen.ventasSinFactura ?? 0),

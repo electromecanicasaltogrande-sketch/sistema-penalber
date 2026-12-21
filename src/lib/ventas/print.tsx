@@ -233,6 +233,7 @@ interface CopiaProps {
 function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) {
   const info = DOC_LABELS[doc.docType];
   const isRemito = !info.hasCae;
+  const esContado = doc.docType === "contado_x";
   const esA = doc.docType === "factura_a" || doc.docType === "nc_a";
   const codTipo = COD_TIPO[doc.docType] ?? "6";
   const ultima = pagina === paginas;
@@ -299,9 +300,13 @@ function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) 
             </p>
           </div>
         </div>
-        <div className="flex w-14 flex-col items-center border line-50 py-1 text-center">
+        <div className="flex w-16 flex-col items-center border line-50 py-1 text-center">
           <span className="text-2xl font-bold">{info.letra}</span>
-          <span className="text-[8px]">COD.{codTipo.padStart(2, "0")}</span>
+          {esContado ? (
+            <span className="text-[7px] leading-tight">DOCUMENTO NO VÁLIDO COMO FACTURA</span>
+          ) : (
+            <span className="text-[8px]">COD.{codTipo.padStart(2, "0")}</span>
+          )}
         </div>
         <div className="w-[44%] text-right">
           <p className="font-bold uppercase">{info.nombre.replace(/^Nota de Crédito.*/, "Nota de Crédito")}</p>
@@ -421,14 +426,18 @@ function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) 
             </div>
           </div>
 
-          {isRemito && /cuenta corriente|cta\.? ?cte/i.test(doc.condicionPagoLabel) && (
+          {doc.docType === "remito_r" && /cuenta corriente|cta\.? ?cte/i.test(doc.condicionPagoLabel) && (
             <p className="mt-2 rounded border line-70 px-2 py-1 font-bold">
               BONIFICACIÓN DEL 10% ABONANDO DENTRO DE LOS {DIAS_VALIDEZ_BONIF} DÍAS DE LA FECHA DE ESTE REMITO (HASTA EL{" "}
               {venceBonificacion(doc.fecha)}). PASADO ESE PLAZO SE ABONA EL TOTAL SIN BONIFICACIÓN.
             </p>
           )}
 
-          {!isRemito ? (
+          {esContado ? (
+            <p className={`w-fit rounded border-2 border-black px-4 py-1 text-[1.4em] font-bold ${compacto ? "mt-2" : "mt-4"}`}>
+              PAGADO EN EFECTIVO
+            </p>
+          ) : !isRemito ? (
             <div className="mt-3 border-t line-40 pt-2">
               <p>
                 {doc.cae ? (
@@ -470,6 +479,8 @@ function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPri
   const info = DOC_LABELS[doc.docType];
   const isRemito = !info.hasCae;
 
+  const copiaNegocio = doc.docType === "contado_x" ? "COPIA NEGOCIO" : "COPIA NEGOCIO — FIRMA DEL CLIENTE";
+
   if (isRemito) {
     const lineas = doc.items.reduce((s, it) => s + lineasDe(it), 0);
     if (lineas <= LINEAS_REMITO_MITAD) {
@@ -485,7 +496,7 @@ function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPri
                 <div className="min-h-0 flex-1">
                   <Copia
                     doc={doc}
-                    etiqueta="COPIA NEGOCIO — FIRMA DEL CLIENTE"
+                    etiqueta={copiaNegocio}
                     items={doc.items}
                     pagina={1}
                     paginas={1}
@@ -502,7 +513,7 @@ function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPri
     const hojas = partirItems(doc.items, LINEAS_REMITO_HOJA);
     return (
       <>
-        {(soloPrimera ? ["COPIA CLIENTE"] : ["COPIA CLIENTE", "COPIA NEGOCIO — FIRMA DEL CLIENTE"]).flatMap((et) =>
+        {(soloPrimera ? ["COPIA CLIENTE"] : ["COPIA CLIENTE", copiaNegocio]).flatMap((et) =>
           hojas.map((items, i) => (
             <Hoja key={`${et}-${i}`}>
               <Copia doc={doc} etiqueta={et} items={items} pagina={i + 1} paginas={hojas.length} />

@@ -76,7 +76,7 @@ export interface LineaCaja {
   forma: string; // efectivo, transferencia, tarjeta…
   importe: number; // con signo: + entra, − sale
   efectivo: boolean; // si mueve plata del cajón
-  facturado?: boolean; // ventas: factura / NC (true) o remito sin factura (false)
+  facturado?: boolean; // ventas: factura / NC (true) o comprobante sin factura (false)
 }
 
 export interface ResumenCaja {
@@ -194,7 +194,7 @@ export async function cargarMovimientosCaja(
       forma,
       importe: total,
       efectivo: forma === "efectivo",
-      facturado: !String(v.doc_type).startsWith("remito"),
+      facturado: /^(factura|nc)_/.test(String(v.doc_type)),
     });
   }
   for (const c of cobros) {

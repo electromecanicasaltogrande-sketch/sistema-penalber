@@ -320,7 +320,7 @@ export default function DashboardView({
           i={3}
           titulo="Cobrado en efectivo"
           valor={money(principal.formas.efectivo ?? 0)}
-          detalle="Incluye remitos"
+          detalle="Con y sin factura"
           circulo="#1E5B45"
           claro
           icono={

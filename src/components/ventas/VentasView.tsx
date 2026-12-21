@@ -15,7 +15,7 @@ import { money } from "@/lib/format";
 import { EMPRESAS } from "@/lib/empresas";
 import { clienteFromRow, type Cliente, type ClienteRow } from "@/lib/clientes/types";
 import { CONDICIONES_IVA, TIPOS_DOC, formatearCuit, soloDigitos, type DatosManuales } from "@/lib/clientes/documento";
-import { DOC_LABELS, FORMAS_PAGO, type CartItem, type CondicionPago, type DocType } from "@/lib/ventas/types";
+import { DOC_LABELS, FORMAS_PAGO, docPermitido, docSugerido, type CartItem, type CondicionPago, type DocType } from "@/lib/ventas/types";
 import ComprobantePrint, { type ComprobanteDocData } from "@/lib/ventas/print";
 import ChequeModal, { type ChequeData } from "./ChequeModal";
 import BuscadorArticulos from "@/components/articulos/BuscadorArticulos";
@@ -55,7 +55,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
   const [dni, setDni] = useGuardado("ventas:dni", "");
 
   const [empresaIdx, setEmpresaIdx] = useGuardado("ventas:empresa", 0);
-  const [docType, setDocTypeState] = useGuardado<DocType>("ventas:docType", "factura_b");
+  const [docType, setDocTypeState] = useGuardado<DocType>("ventas:docType", "contado_x");
   const [condicionPago, setCondicionPago] = useGuardado<CondicionPago>("ventas:pago", "efectivo");
   const [ncRef, setNcRef] = useGuardado("ventas:ncRef", "");
   const [ncOptions, setNcOptions] = useState<{ numero: string; total: number }[]>([]);
@@ -120,27 +120,29 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
   const isNC = docType === "nc_a" || docType === "nc_b";
   const info = DOC_LABELS[docType];
 
-  function applyConsFinalRules(cliente: Cliente | null, pago: CondicionPago) {
-    const esCF = cliente?.esConsumidorFinal ?? true;
-    if (esCF && !isNC && !datosManuales) {
-      const target: DocType = pago === "efectivo" ? "remito_r" : "factura_b";
-      setDocTypeState(target);
-    }
+  // El comprobante se elige solo según la forma de pago (y lo que lleva habitualmente el cliente)
+  function sugerirDoc(cliente: Cliente | null, pago: CondicionPago, datos: DatosManuales | null = datosManuales): DocType {
+    const condicion = datos ? datos.condicionIva : cliente?.condicionIva;
+    const llevaA = !!CONDICIONES_IVA.find((c) => c.id === condicion)?.facturaA;
+    // Si se cargaron los datos a mano es porque se quiere factura
+    const habitual = datos ? (llevaA ? "factura_a" : "factura_b") : cliente?.esConsumidorFinal ? null : cliente?.tipoComprobanteDefault;
+    return docSugerido(pago, habitual, llevaA);
   }
+
+  // Borradores viejos o cambios de pago: nunca queda un comprobante que no corresponde
+  useEffect(() => {
+    if (!docPermitido(docType, condicionPago)) setDocTypeState(sugerirDoc(selectedCliente, condicionPago));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docType, condicionPago]);
 
   function selectCliente(c: Cliente | null) {
     setSelectedCliente(c);
     setClienteSearch("");
     if (c?.esConsumidorFinal) setEmpresaIdx(0);
-    if (c?.esConsumidorFinal && condicionPago === "cta_cte") {
-      setCondicionPago("efectivo");
-      applyConsFinalRules(c, "efectivo");
-    } else {
-      applyConsFinalRules(c, condicionPago);
-    }
-    if (!c?.esConsumidorFinal && c?.tipoComprobanteDefault && !isNC) {
-      setDocTypeState(c.tipoComprobanteDefault as DocType);
-    }
+    // Sin cliente registrado no hay cuenta corriente
+    const pago = (c?.esConsumidorFinal ?? true) && condicionPago === "cta_cte" ? "efectivo" : condicionPago;
+    if (pago !== condicionPago) setCondicionPago(pago);
+    if (!isNC) setDocTypeState(sugerirDoc(c, pago));
     if (isNC) loadNcOptions(c);
   }
 
@@ -169,6 +171,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
     } else {
       setDatosManuales(d);
       setSelectedCliente(null);
+      if (condicionPago === "cta_cte") setCondicionPago("efectivo");
     }
     if (!isNC) setDocTypeState(tipoSugerido);
     setShowManualCliente(false);
@@ -176,7 +179,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
 
   function changeCondicionPago(pago: CondicionPago) {
     setCondicionPago(pago);
-    applyConsFinalRules(selectedCliente, pago);
+    if (!isNC) setDocTypeState(sugerirDoc(selectedCliente, pago));
   }
 
   async function loadNcOptions(cliente: Cliente | null) {
@@ -328,7 +331,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
 
   // "Confirmar venta" primero muestra la vista previa; recién al aceptarla se genera
   function confirmarVenta() {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || !docPermitido(docType, condicionPago)) return;
     setError("");
     setPrevia(true);
   }
@@ -364,8 +367,8 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
       : { tipoDoc: "SIN", numero: "", condicionIva: "consumidor_final" };
   }
 
-  // Los remitos no pasan por ARCA: siguen su propia numeración interna.
-  async function siguienteNumeroRemito(supabase: ReturnType<typeof createClient>, empresaPv: string) {
+  // Los remitos y comprobantes de contado no pasan por ARCA: cada uno sigue su propia numeración interna.
+  async function siguienteNumeroInterno(supabase: ReturnType<typeof createClient>, empresaPv: string) {
     const prefijo = `${info.prefijo} ${empresaPv}-`;
     const { data } = await supabase
       .from("ventas")
@@ -425,7 +428,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
         caeVencimiento = new Date(arca.caeVencimiento + "T12:00:00").toLocaleDateString("es-AR");
         totalVenta = arca.total;
       } else {
-        numero = await siguienteNumeroRemito(supabase, empresa.puntoVenta);
+        numero = await siguienteNumeroInterno(supabase, empresa.puntoVenta);
       }
 
       const { data: ventaRow, error: ventaErr } = await supabase
@@ -793,13 +796,18 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
         <div className="rounded-[var(--radius-app)] border border-border bg-surface p-4">
           <p className="mb-1.5 text-xs font-semibold text-ink-soft">Tipo de comprobante</p>
           <select value={docType} onChange={(e) => changeDocType(e.target.value as DocType)} className={FIELD}>
-            {Object.entries(DOC_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.nombre}
-              </option>
-            ))}
+            {Object.entries(DOC_LABELS)
+              .filter(([k]) => docPermitido(k as DocType, condicionPago))
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.nombre}
+                </option>
+              ))}
           </select>
-          <p className="mt-1.5 text-[11px] text-ink-faint">{info.hint}</p>
+          <p className="mt-1.5 text-[11px] text-ink-faint">
+            {info.hint}
+            {!isNC && !["efectivo", "cta_cte"].includes(condicionPago) && ". Con esta forma de pago siempre va factura."}
+          </p>
 
           {isNC && (
             <div className="mt-2.5">

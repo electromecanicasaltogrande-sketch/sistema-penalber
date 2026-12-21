@@ -75,7 +75,7 @@ function Reporte({ caja, lineas, arqueos }: { caja: Caja; lineas: LineaCaja[]; a
         <div>
           <p className="mb-1 font-bold">VENTAS DEL DÍA</p>
           <Fila a={`Facturado (efectivo ${money(r.efectivoFacturado ?? 0)})`} b={money(r.ventasFacturado ?? 0)} />
-          <Fila a={`Sin factura / remitos (efectivo ${money(r.efectivoSinFactura ?? 0)})`} b={money(r.ventasSinFactura ?? 0)} />
+          <Fila a={`Contado y remitos s/factura (efectivo ${money(r.efectivoSinFactura ?? 0)})`} b={money(r.ventasSinFactura ?? 0)} />
           <Fila a="TOTAL VENDIDO" b={money((r.ventasFacturado ?? 0) + (r.ventasSinFactura ?? 0))} fuerte />
 
           <p className="mb-1 mt-4 font-bold">VENDIDO Y COBRADO POR FORMA DE PAGO</p>
