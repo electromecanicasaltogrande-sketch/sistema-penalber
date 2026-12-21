@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
+import { prefijoBorrador } from "@/lib/ventanas";
 import { useGuardado } from "@/lib/borrador";
 import {
   CATEGORIAS_EGRESO,
@@ -235,9 +236,9 @@ export default function CajaView({
         if (e2) throw e2;
         const cerrada = cajaDeFila(data as Record<string, unknown>);
         const final = await cargarMovimientosCaja(supabase, cerrada);
-        localStorage.removeItem(`borrador:caja-arqueo:${caja.id}:billetes`);
-        localStorage.removeItem(`borrador:caja-arqueo:${caja.id}:obs`);
-        localStorage.removeItem(`borrador:caja-arqueo:${caja.id}:fondo`);
+        localStorage.removeItem(`${prefijoBorrador()}caja-arqueo:${caja.id}:billetes`);
+        localStorage.removeItem(`${prefijoBorrador()}caja-arqueo:${caja.id}:obs`);
+        localStorage.removeItem(`${prefijoBorrador()}caja-arqueo:${caja.id}:fondo`);
         setArqueo(null);
         setCaja(null);
         setFondo(String(fondoSig || ""));
@@ -246,8 +247,8 @@ export default function CajaView({
         setHistorial((h) => [cerrada, ...h]);
         setReporte({ caja: cerrada, lineas: final.lineas, arqueos: final.arqueos });
       } else {
-        localStorage.removeItem(`borrador:caja-arqueo:${caja.id}:billetes`);
-        localStorage.removeItem(`borrador:caja-arqueo:${caja.id}:obs`);
+        localStorage.removeItem(`${prefijoBorrador()}caja-arqueo:${caja.id}:billetes`);
+        localStorage.removeItem(`${prefijoBorrador()}caja-arqueo:${caja.id}:obs`);
         setArqueo(null);
         setArqueos(ult.arqueos.concat());
         await recargar();

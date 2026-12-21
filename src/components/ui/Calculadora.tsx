@@ -71,7 +71,8 @@ function ponerEnCampo(el: HTMLInputElement, valor: string) {
   el.focus();
 }
 
-export default function Calculadora() {
+// sinBoton: dentro de una ventana se abre solo con Shift
+export default function Calculadora({ sinBoton = false }: { sinBoton?: boolean }) {
   const [s, dispatch] = useReducer(reducir, undefined, () => inicial());
   const [abierta, setAbierta] = useState(false);
   const [vista, setVista] = useState<"calc" | "historial" | "memoria">("calc");
@@ -224,7 +225,7 @@ export default function Calculadora() {
         aria-label={abierta ? "Cerrar calculadora" : "Abrir calculadora (Shift)"}
         aria-expanded={abierta}
         title="Calculadora (Shift)"
-        className={`print:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[45] flex h-14 w-14 items-center justify-center rounded-full shadow-[0_8px_24px_rgba(22,22,15,0.28)] transition-[transform,background-color] duration-150 active:scale-[0.94] sm:h-[52px] sm:w-[52px] ${
+        className={`${sinBoton && !abierta ? "hidden" : "flex"} print:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[45] h-14 w-14 items-center justify-center rounded-full shadow-[0_8px_24px_rgba(22,22,15,0.28)] transition-[transform,background-color] duration-150 active:scale-[0.94] sm:h-[52px] sm:w-[52px] ${
           abierta ? "bg-accent text-ink" : "bg-ink text-white hover:scale-[1.04]"
         }`}
       >

@@ -126,7 +126,8 @@ export default function AppInstalable() {
   }, []);
 
   useEffect(() => {
-    if (MI_VERSION === "dev") return;
+    // Dentro de una ventana del sistema el aviso lo muestra la pantalla principal
+    if (MI_VERSION === "dev" || window.self !== window.top) return;
     let cancelado = false;
     async function revisar() {
       if (cancelado || !navigator.onLine) return;

@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { prefijoBorrador } from "./ventanas";
 
 // "Borradores": lo que se está cargando en una pantalla (carrito, cliente, formulario de pago…)
 // queda guardado en este equipo, así al ir a otra sección y volver sigue todo como estaba.
 // Se borra con el botón "Descartar" (descartarBorrador) o cuando la operación se termina.
 
-const PREFIJO = "borrador:";
+// Cada ventana del sistema tiene sus propios borradores
+const PREFIJO = prefijoBorrador();
 const EVENTO = "borrador-descartar";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

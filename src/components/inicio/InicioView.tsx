@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/format";
+import { prefijoBorrador } from "@/lib/ventanas";
 import { buscarArticuloExacto, buscarArticulosAvanzado, buscarArticulosParecidos } from "@/lib/articulos/search";
 import type { Articulo } from "@/lib/articulos/types";
 import { clienteFromRow, type Cliente, type ClienteRow } from "@/lib/clientes/types";
@@ -16,13 +17,13 @@ import { docSugerido, type CartItem, type CondicionPago } from "@/lib/ventas/typ
 
 const leer = <T,>(clave: string, def: T): T => {
   try {
-    const g = localStorage.getItem("borrador:" + clave);
+    const g = localStorage.getItem(prefijoBorrador() + clave);
     return g ? (JSON.parse(g) as T) : def;
   } catch {
     return def;
   }
 };
-const guardar = (clave: string, v: unknown) => localStorage.setItem("borrador:" + clave, JSON.stringify(v));
+const guardar = (clave: string, v: unknown) => localStorage.setItem(prefijoBorrador() + clave, JSON.stringify(v));
 
 function agregarAlCarrito(pantalla: "ventas" | "presupuestos", a: Articulo, precio: number): number {
   const cart = leer<CartItem[]>(`${pantalla}:cart`, []);

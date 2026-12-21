@@ -15,7 +15,15 @@ import { money } from "@/lib/format";
 import { EMPRESAS } from "@/lib/empresas";
 import { clienteFromRow, type Cliente, type ClienteRow } from "@/lib/clientes/types";
 import { CONDICIONES_IVA, TIPOS_DOC, formatearCuit, soloDigitos, type DatosManuales } from "@/lib/clientes/documento";
-import { DOC_LABELS, FORMAS_PAGO, docPermitido, docSugerido, type CartItem, type CondicionPago, type DocType } from "@/lib/ventas/types";
+import {
+  DOC_LABELS,
+  FORMAS_PAGO,
+  docPermitido,
+  docSugerido,
+  type CartItem,
+  type CondicionPago,
+  type DocType,
+} from "@/lib/ventas/types";
 import ComprobantePrint, { type ComprobanteDocData } from "@/lib/ventas/print";
 import ChequeModal, { type ChequeData } from "./ChequeModal";
 import BuscadorArticulos from "@/components/articulos/BuscadorArticulos";
@@ -125,7 +133,13 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
     const condicion = datos ? datos.condicionIva : cliente?.condicionIva;
     const llevaA = !!CONDICIONES_IVA.find((c) => c.id === condicion)?.facturaA;
     // Si se cargaron los datos a mano es porque se quiere factura
-    const habitual = datos ? (llevaA ? "factura_a" : "factura_b") : cliente?.esConsumidorFinal ? null : cliente?.tipoComprobanteDefault;
+    const habitual = datos
+      ? llevaA
+        ? "factura_a"
+        : "factura_b"
+      : cliente?.esConsumidorFinal
+        ? null
+        : cliente?.tipoComprobanteDefault;
     return docSugerido(pago, habitual, llevaA);
   }
 
@@ -431,40 +445,49 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
         numero = await siguienteNumeroInterno(supabase, empresa.puntoVenta);
       }
 
-      const { data: ventaRow, error: ventaErr } = await supabase
-        .from("ventas")
-        .insert({
-          numero,
-          tipo: info.nombre,
-          doc_type: docType,
-          empresa_cuit: empresa.cuit,
-          cliente_id: selectedCliente?.id ?? null,
-          cliente_nombre: clienteLabel,
-          dni: datosManuales?.numero || dni || null,
-          ...(datosManuales
-            ? {
-                cliente_tipo_doc: datosManuales.tipoDoc,
-                cliente_domicilio: datosManuales.domicilio || null,
-                cliente_localidad: datosManuales.localidad || null,
-                cliente_condicion_iva: datosManuales.condicionIva,
-              }
-            : {}),
-          condicion_pago: isNC ? "nc" : condicionPago,
-          subtotal: totalVenta + descuento,
-          descuento,
-          total: totalVenta,
-          discrimina_iva: discIva,
-          cae: cae ?? null,
-          cae_vencimiento: caeVencimientoIso,
-          nc_referencia_numero: isNC ? ncRef || null : null,
-        })
-        .select("id")
-        .single();
+      const guardarVenta = () =>
+        supabase
+          .from("ventas")
+          .insert({
+            numero,
+            tipo: info.nombre,
+            doc_type: docType,
+            empresa_cuit: empresa.cuit,
+            cliente_id: selectedCliente?.id ?? null,
+            cliente_nombre: clienteLabel,
+            dni: datosManuales?.numero || dni || null,
+            ...(datosManuales
+              ? {
+                  cliente_tipo_doc: datosManuales.tipoDoc,
+                  cliente_domicilio: datosManuales.domicilio || null,
+                  cliente_localidad: datosManuales.localidad || null,
+                  cliente_condicion_iva: datosManuales.condicionIva,
+                }
+              : {}),
+            condicion_pago: isNC ? "nc" : condicionPago,
+            subtotal: totalVenta + descuento,
+            descuento,
+            total: totalVenta,
+            discrimina_iva: discIva,
+            cae: cae ?? null,
+            cae_vencimiento: caeVencimientoIso,
+            nc_referencia_numero: isNC ? ncRef || null : null,
+          })
+          .select("id")
+          .single();
+      let { data: ventaRow, error: ventaErr } = await guardarVenta();
+      // Si justo otra ventana u otra PC usó ese número, se toma el siguiente
+      for (let i = 0; i < 6 && ventaErr?.code === "23505" && !info.hasCae; i++) {
+        await new Promise((r) => setTimeout(r, 80 + Math.random() * 200));
+        numero = await siguienteNumeroInterno(supabase, empresa.puntoVenta);
+        ({ data: ventaRow, error: ventaErr } = await guardarVenta());
+      }
       if (ventaErr || !ventaRow) throw ventaErr;
+      const ventaId = ventaRow.id;
 
       await supabase.from("venta_items").insert(
         itemsVenta.map((c) => ({
-          venta_id: ventaRow.id,
+          venta_id: ventaId,
           codigo: c.codigo,
           descripcion: c.descripcion,
           marca: c.marca,
@@ -512,7 +535,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
 
       setVentasHoy((prev) => [
         {
-          id: ventaRow.id,
+          id: ventaId,
           numero,
           docType,
           clienteNombre: clienteLabel,
