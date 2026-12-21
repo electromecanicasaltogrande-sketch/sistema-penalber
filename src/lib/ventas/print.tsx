@@ -477,16 +477,24 @@ function Hoja({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Se imprime un solo comprobante, el del cliente: el negocio ya lo tiene guardado en el sistema.
-// La excepción es el remito de cuenta corriente, que lleva la copia que firma el cliente.
+// Copias que se imprimen de cada comprobante:
+// - Facturas y notas de crédito: original, duplicado y triplicado (obligatorio, no sacar).
+// - Remito: la del cliente y la del negocio para firmar (en la misma hoja, para recortar, si entra).
+// - Comprobante de contado: una sola, la del cliente.
+function etiquetasDe(docType: DocType): string[] {
+  if (docType === "contado_x") return ["ORIGINAL"];
+  if (docType === "remito_r") return ["COPIA CLIENTE", "COPIA NEGOCIO — FIRMA DEL CLIENTE"];
+  return ["ORIGINAL", "DUPLICADO", "TRIPLICADO"];
+}
+
 function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPrimera?: boolean }) {
   const interno = !DOC_LABELS[doc.docType].hasCae;
-  const conFirma = doc.docType === "remito_r" && esCtaCte(doc) && !soloPrimera;
-  const primera = doc.docType === "remito_r" && esCtaCte(doc) ? "COPIA CLIENTE" : "ORIGINAL";
-  const etiquetas = conFirma ? [primera, "COPIA NEGOCIO — FIRMA DEL CLIENTE"] : [primera];
+  const todas = etiquetasDe(doc.docType);
+  const etiquetas = soloPrimera ? todas.slice(0, 1) : todas;
+  const dos = etiquetas.length > 1;
   const lineas = doc.items.reduce((s, it) => s + lineasDe(it), 0);
 
-  // Pocos renglones: media hoja (y en la otra mitad, la copia para firmar si corresponde)
+  // Pocos renglones: media hoja (y en la otra mitad, la segunda copia si lleva)
   if (interno && lineas <= LINEAS_REMITO_MITAD) {
     return (
       <Hoja>
@@ -494,9 +502,9 @@ function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPri
           <div className="min-h-0 flex-1">
             <Copia doc={doc} etiqueta={etiquetas[0]} items={doc.items} pagina={1} paginas={1} compacto />
           </div>
-          <div className={`my-1 border-t border-dashed ${conFirma ? "line-40" : "border-transparent"}`} />
+          <div className={`my-1 border-t border-dashed ${dos ? "line-40" : "border-transparent"}`} />
           <div className="min-h-0 flex-1">
-            {conFirma && <Copia doc={doc} etiqueta={etiquetas[1]} items={doc.items} pagina={1} paginas={1} compacto />}
+            {dos && <Copia doc={doc} etiqueta={etiquetas[1]} items={doc.items} pagina={1} paginas={1} compacto />}
           </div>
         </div>
       </Hoja>
