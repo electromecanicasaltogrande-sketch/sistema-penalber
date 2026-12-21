@@ -1,25 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import AppInstalable from "@/components/shell/AppInstalable";
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
-
-const inter = Inter({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
+// Tipografías guardadas en el proyecto (src/fonts): si se bajan de Google al publicar y Google no responde, el deploy falla.
+const spaceGrotesk = localFont({ src: "../fonts/space-grotesk.woff2", weight: "300 700", variable: "--font-display" });
+const inter = localFont({ src: "../fonts/inter.woff2", weight: "100 900", variable: "--font-sans" });
+const jetbrainsMono = localFont({ src: "../fonts/jetbrains-mono.woff2", weight: "100 800", variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "Electrotécnica Peñalber — Sistema de Gestión",
