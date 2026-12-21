@@ -111,6 +111,8 @@ export function amountToWords(n: number): string {
 
 const money2 = (n: number) => n.toFixed(2).replace(".", ",");
 
+const esCtaCte = (doc: ComprobanteDocData) => /cuenta corriente|cta\.? ?cte/i.test(doc.condicionPagoLabel);
+
 // La bonificación del 10% en un remito vale 30 días desde la fecha del remito.
 export const DIAS_VALIDEZ_BONIF = 30;
 function venceBonificacion(fecha: string): string {
@@ -426,7 +428,7 @@ function Copia({ doc, etiqueta, items, pagina, paginas, compacto }: CopiaProps) 
             </div>
           </div>
 
-          {doc.docType === "remito_r" && /cuenta corriente|cta\.? ?cte/i.test(doc.condicionPagoLabel) && (
+          {doc.docType === "remito_r" && esCtaCte(doc) && (
             <p className="mt-2 rounded border line-70 px-2 py-1 font-bold">
               BONIFICACIÓN DEL 10% ABONANDO DENTRO DE LOS {DIAS_VALIDEZ_BONIF} DÍAS DE LA FECHA DE ESTE REMITO (HASTA EL{" "}
               {venceBonificacion(doc.fecha)}). PASADO ESE PLAZO SE ABONA EL TOTAL SIN BONIFICACIÓN.
@@ -475,59 +477,36 @@ function Hoja({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Se imprime un solo comprobante, el del cliente: el negocio ya lo tiene guardado en el sistema.
+// La excepción es el remito de cuenta corriente, que lleva la copia que firma el cliente.
 function Copias({ doc, soloPrimera = false }: { doc: ComprobanteDocData; soloPrimera?: boolean }) {
-  const info = DOC_LABELS[doc.docType];
-  const isRemito = !info.hasCae;
+  const interno = !DOC_LABELS[doc.docType].hasCae;
+  const conFirma = doc.docType === "remito_r" && esCtaCte(doc) && !soloPrimera;
+  const primera = doc.docType === "remito_r" && esCtaCte(doc) ? "COPIA CLIENTE" : "ORIGINAL";
+  const etiquetas = conFirma ? [primera, "COPIA NEGOCIO — FIRMA DEL CLIENTE"] : [primera];
+  const lineas = doc.items.reduce((s, it) => s + lineasDe(it), 0);
 
-  const copiaNegocio = doc.docType === "contado_x" ? "COPIA NEGOCIO" : "COPIA NEGOCIO — FIRMA DEL CLIENTE";
-
-  if (isRemito) {
-    const lineas = doc.items.reduce((s, it) => s + lineasDe(it), 0);
-    if (lineas <= LINEAS_REMITO_MITAD) {
-      return (
-        <Hoja>
-          <div className="flex h-full flex-col">
-            <div className="min-h-0 flex-1">
-              <Copia doc={doc} etiqueta="COPIA CLIENTE" items={doc.items} pagina={1} paginas={1} compacto />
-            </div>
-            {!soloPrimera && (
-              <>
-                <div className="my-1 border-t border-dashed line-40" />
-                <div className="min-h-0 flex-1">
-                  <Copia
-                    doc={doc}
-                    etiqueta={copiaNegocio}
-                    items={doc.items}
-                    pagina={1}
-                    paginas={1}
-                    compacto
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        </Hoja>
-      );
-    }
-    // Muchos renglones: cada copia ocupa hojas completas.
-    const hojas = partirItems(doc.items, LINEAS_REMITO_HOJA);
+  // Pocos renglones: media hoja (y en la otra mitad, la copia para firmar si corresponde)
+  if (interno && lineas <= LINEAS_REMITO_MITAD) {
     return (
-      <>
-        {(soloPrimera ? ["COPIA CLIENTE"] : ["COPIA CLIENTE", copiaNegocio]).flatMap((et) =>
-          hojas.map((items, i) => (
-            <Hoja key={`${et}-${i}`}>
-              <Copia doc={doc} etiqueta={et} items={items} pagina={i + 1} paginas={hojas.length} />
-            </Hoja>
-          )),
-        )}
-      </>
+      <Hoja>
+        <div className="flex h-full flex-col">
+          <div className="min-h-0 flex-1">
+            <Copia doc={doc} etiqueta={etiquetas[0]} items={doc.items} pagina={1} paginas={1} compacto />
+          </div>
+          <div className={`my-1 border-t border-dashed ${conFirma ? "line-40" : "border-transparent"}`} />
+          <div className="min-h-0 flex-1">
+            {conFirma && <Copia doc={doc} etiqueta={etiquetas[1]} items={doc.items} pagina={1} paginas={1} compacto />}
+          </div>
+        </div>
+      </Hoja>
     );
   }
 
-  const hojas = partirItems(doc.items, LINEAS_FACTURA);
+  const hojas = partirItems(doc.items, interno ? LINEAS_REMITO_HOJA : LINEAS_FACTURA);
   return (
     <>
-      {(soloPrimera ? ["ORIGINAL"] : ["ORIGINAL", "DUPLICADO", "TRIPLICADO"]).flatMap((et) =>
+      {etiquetas.flatMap((et) =>
         hojas.map((items, i) => (
           <Hoja key={`${et}-${i}`}>
             <Copia doc={doc} etiqueta={et} items={items} pagina={i + 1} paginas={hojas.length} />
