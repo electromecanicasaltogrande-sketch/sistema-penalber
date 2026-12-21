@@ -6,6 +6,7 @@ import BotonDescartar from "@/components/ui/BotonDescartar";
 import Cantidad from "@/components/ui/Cantidad";
 import { Interruptor } from "@/components/ui/Controles";
 import { createClient } from "@/lib/supabase/client";
+import DatosCliente from "@/components/clientes/DatosCliente";
 import { money } from "@/lib/format";
 import { EMPRESAS } from "@/lib/empresas";
 import type { Articulo } from "@/lib/articulos/types";
@@ -79,7 +80,7 @@ export default function DevolucionesView({
   const clienteSuggestions = useMemo(() => {
     const q = clienteSearch.trim().toLowerCase();
     if (!q) return [];
-    return clientes.filter((c) => c.razonSocial.toLowerCase().includes(q)).slice(0, 6);
+    return clientes.filter((c) => c.razonSocial.toLowerCase().includes(q)).slice(0, 20);
   }, [clienteSearch, clientes]);
 
   const montoDevuelto = devArt ? devArt.precioMinorista * (Number(devCantidad) || 0) : 0;
@@ -229,7 +230,10 @@ export default function DevolucionesView({
           </div>
           {selectedCliente ? (
             <div className="mt-1 flex items-center justify-between rounded-lg bg-bg px-3 py-2 text-sm">
-              <span>{selectedCliente.razonSocial}</span>
+              <div>
+                <p className="font-semibold">{selectedCliente.razonSocial}</p>
+                <DatosCliente cliente={selectedCliente} />
+              </div>
               <button onClick={() => setSelectedCliente(null)} className="text-xs font-medium text-danger">
                 Quitar
               </button>
@@ -238,7 +242,7 @@ export default function DevolucionesView({
             <>
               <input value={clienteSearch} onChange={(e) => setClienteSearch(e.target.value)} placeholder="Nombre o razón social" className={`${FIELD} mt-1`} />
               {clienteSuggestions.length > 0 && (
-                <div className="absolute z-20 mt-1 w-full rounded-lg border border-border bg-surface shadow-md">
+                <div className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-md">
                   {clienteSuggestions.map((c) => (
                     <button
                       key={c.id}
@@ -248,7 +252,8 @@ export default function DevolucionesView({
                       }}
                       className="block w-full border-b border-border px-3 py-2 text-left text-sm last:border-none hover:bg-bg"
                     >
-                      {c.razonSocial}
+                      <b>{c.razonSocial}</b>
+                      <DatosCliente cliente={c} />
                     </button>
                   ))}
                 </div>

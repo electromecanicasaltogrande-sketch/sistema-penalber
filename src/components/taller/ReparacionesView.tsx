@@ -7,6 +7,7 @@ import Cantidad from "@/components/ui/Cantidad";
 import { BotonQuitar } from "@/components/ui/Controles";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import DatosCliente from "@/components/clientes/DatosCliente";
 import { buscarArticulosPorCodigos } from "@/lib/articulos/search";
 import { money } from "@/lib/format";
 import type { Articulo } from "@/lib/articulos/types";
@@ -90,7 +91,7 @@ export default function ReparacionesView({
   const clienteSuggestions = useMemo(() => {
     const q = clienteNombre.trim().toLowerCase();
     if (q.length < 2) return [];
-    return clientes.filter((c) => c.razonSocial.toLowerCase().includes(q)).slice(0, 5);
+    return clientes.filter((c) => c.razonSocial.toLowerCase().includes(q)).slice(0, 20);
   }, [clienteNombre, clientes]);
 
   function addToCart(a: Articulo) {
@@ -232,7 +233,7 @@ export default function ReparacionesView({
               className={FIELD}
             />
             {showSuggest && clienteSuggestions.length > 0 && (
-              <div className="absolute z-20 mt-1 w-full rounded-lg border border-border bg-surface shadow-md">
+              <div className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-md">
                 {clienteSuggestions.map((c) => (
                   <button
                     key={c.id}
@@ -243,7 +244,8 @@ export default function ReparacionesView({
                     }}
                     className="block w-full border-b border-border px-3 py-2 text-left text-sm last:border-none hover:bg-bg"
                   >
-                    {c.razonSocial} <span className="text-xs text-ink-faint">{c.telefono}</span>
+                    <b>{c.razonSocial}</b>
+                    <DatosCliente cliente={c} telefono />
                   </button>
                 ))}
               </div>

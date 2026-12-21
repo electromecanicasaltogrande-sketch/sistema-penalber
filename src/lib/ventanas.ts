@@ -55,6 +55,40 @@ export function ventanaConDatos(id: string): boolean {
   }
 }
 
+// Borradores que pertenecen a cada sección: se van con la ventana al arrastrarla
+const PANTALLAS: Record<string, string[]> = {
+  "/ventas": ["ventas"],
+  "/presupuestos": ["presupuestos"],
+  "/devoluciones": ["devoluciones"],
+  "/reparaciones": ["reparaciones"],
+  "/presupuestos-taller": ["presupuestos-taller"],
+  "/clientes": ["clientes", "ctacte"],
+  "/articulos": ["articulos", "agregar-producto"],
+  "/proveedores": ["proveedores", "factura-compra"],
+  "/caja": ["caja", "caja-arqueo"],
+};
+export const pantallasDe = (href: string) => PANTALLAS[href] ?? [];
+
+// Nombre del cliente que se está atendiendo en la ventana ("" si todavía no se eligió)
+export function clienteDeVentana(id: string, href: string): string {
+  const leer = (clave: string) => {
+    try {
+      return JSON.parse(localStorage.getItem(prefijoBorrador(id) + clave) || "null");
+    } catch {
+      return null;
+    }
+  };
+  for (const p of pantallasDe(href)) {
+    const elegido = leer(`${p}:cliente`) ?? leer(`${p}:selectedCliente`);
+    const nombre =
+      (elegido && !elegido.esConsumidorFinal && elegido.razonSocial) ||
+      leer(`${p}:datosManuales`)?.razonSocial ||
+      leer(`${p}:clienteNombre`);
+    if (typeof nombre === "string" && nombre.trim()) return nombre.trim();
+  }
+  return "";
+}
+
 export function borrarDatosVentana(id: string) {
   try {
     clavesDe(id).forEach((k) => localStorage.removeItem(k));

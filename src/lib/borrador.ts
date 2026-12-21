@@ -73,6 +73,20 @@ export function descartarBorrador(pantalla: string) {
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: pantalla }));
 }
 
+// Pasa lo que se estaba cargando acá a una ventana recién creada, y deja esta pantalla en blanco.
+export function pasarBorradorAVentana(pantallas: string[], idVentana: string) {
+  const destino = prefijoBorrador(idVentana);
+  for (const p of pantallas) {
+    try {
+      const claves = Object.keys(localStorage).filter((k) => k.startsWith(`${PREFIJO}${p}:`));
+      for (const k of claves) localStorage.setItem(destino + k.slice(PREFIJO.length), localStorage.getItem(k)!);
+    } catch {
+      continue; // si no se pudo copiar, no se borra nada
+    }
+    descartarBorrador(p);
+  }
+}
+
 export function useDescartar(pantalla: string) {
   return useCallback(() => descartarBorrador(pantalla), [pantalla]);
 }

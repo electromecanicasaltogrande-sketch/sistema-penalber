@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Rol } from "@/lib/auth/types";
+import { pasarBorradorAVentana } from "@/lib/borrador";
 import { NAV, sectionTitle } from "@/lib/nav";
 import {
   NOMBRE_VENTANA,
   borrarDatosVentana,
+  clienteDeVentana,
   escucharVentanas,
+  pantallasDe,
   ventanaConDatos,
   type MensajeVentana,
   type PaginaArrastrada,
@@ -63,6 +66,7 @@ export default function Ventanas({ rol }: { rol: Rol }) {
   const [moviendo, setMoviendo] = useState(false);
   const [cerrando, setCerrando] = useState<Ventana | null>(null);
   const [aviso, setAviso] = useState("");
+  const [clientes, setClientes] = useState<Record<string, string>>({});
   const marcos = useRef(new Map<string, HTMLIFrameElement>());
 
   // Las ventanas abiertas se recuerdan al recargar o actualizar el sistema
@@ -95,6 +99,20 @@ export default function Ventanas({ rol }: { rol: Rol }) {
     } catch {}
   }, [ventanas, cargado, moviendo]);
 
+  // A quién se está atendiendo en cada ventana: se actualiza cuando la ventana guarda su borrador
+  useEffect(() => {
+    const leer = () => {
+      const n = Object.fromEntries(ventanas.map((v) => [v.id, clienteDeVentana(v.id, v.href)]));
+      setClientes((a) => (JSON.stringify(a) === JSON.stringify(n) ? a : n));
+    };
+    leer();
+    const alGuardar = (e: StorageEvent) => {
+      if (!e.key || e.key.startsWith("borrador:@")) leer();
+    };
+    window.addEventListener("storage", alGuardar);
+    return () => window.removeEventListener("storage", alGuardar);
+  }, [ventanas]);
+
   useEffect(() => {
     if (!aviso) return;
     const t = setTimeout(() => setAviso(""), 5000);
@@ -120,6 +138,8 @@ export default function Ventanas({ rol }: { rol: Rol }) {
         return;
       }
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      // Lo que se estaba haciendo de esa sección sigue en la ventana; la pantalla principal queda libre
+      pasarBorradorAVentana(pantallasDe(href), id);
       setVentanas((vs) => {
         const w = Math.min(1100, Math.round((window.innerWidth - MENU) * 0.8));
         const h = Math.min(780, Math.round((window.innerHeight - BARRA) * 0.85));
@@ -256,7 +276,10 @@ export default function Ventanas({ rol }: { rol: Rol }) {
                 esActiva(v) ? "bg-ink text-white" : "bg-[#55544a] text-white/80"
               } ${v.modo === "flotante" ? "cursor-move" : ""}`}
             >
-              <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{titulo(v)}</span>
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">
+                {titulo(v)}
+                {clientes[v.id] && <span className="font-normal opacity-80"> · {clientes[v.id]}</span>}
+              </span>
               <BotonVentana texto="Minimizar (queda abajo, no se pierde nada)" onClick={() => minimizar(v.id)}>
                 <path d="M6 18h12" />
               </BotonVentana>
@@ -357,9 +380,11 @@ export default function Ventanas({ rol }: { rol: Rol }) {
                     ? minimizar(v.id)
                     : cambiar(v.id, (a, vs) => ({ modo: a.modo === "min" ? a.antes : a.modo, z: topeZ(vs) }))
                 }
-                className="h-full pl-4 pr-1.5 text-[13px] font-semibold"
+                title={clientes[v.id] ? `${titulo(v)} · ${clientes[v.id]}` : titulo(v)}
+                className="h-full max-w-[230px] pl-4 pr-1.5 text-left text-[13px] font-semibold leading-tight"
               >
-                {titulo(v)}
+                <span className="block truncate">{titulo(v)}</span>
+                {clientes[v.id] && <span className="block truncate text-[11px] font-medium opacity-75">{clientes[v.id]}</span>}
               </button>
               <button
                 type="button"

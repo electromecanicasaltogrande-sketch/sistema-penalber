@@ -91,6 +91,12 @@ export default function InicioView() {
     });
   }, [supabase]);
 
+  // Si lo que estaba en curso se pasó a una ventana, acá deja de figurar
+  useEffect(() => {
+    window.addEventListener("borrador-descartar", refrescarEnCurso);
+    return () => window.removeEventListener("borrador-descartar", refrescarEnCurso);
+  }, []);
+
   useEffect(() => {
     const texto = q.trim();
     if (texto.length < 2) {
@@ -291,7 +297,7 @@ export default function InicioView() {
                   <p className="text-xs text-ink-faint">
                     {c.codigo ? `N° ${c.codigo} · ` : ""}
                     {c.cuit || "sin CUIT"}
-                    {c.localidad ? ` · ${c.localidad}` : ""}
+                    {c.direccion || c.localidad ? ` · ${[c.direccion, c.localidad].filter(Boolean).join(", ")}` : ""}
                   </p>
                   <div className="mt-1.5 flex gap-1.5">
                     <button

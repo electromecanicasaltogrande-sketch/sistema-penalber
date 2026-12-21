@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useGuardado, descartarBorrador } from "@/lib/borrador";
 import BotonDescartar from "@/components/ui/BotonDescartar";
 import { createClient } from "@/lib/supabase/client";
+import DatosCliente from "@/components/clientes/DatosCliente";
 import { buscarArticulosPorCodigos } from "@/lib/articulos/search";
 import type { Articulo } from "@/lib/articulos/types";
 import { money } from "@/lib/format";
@@ -228,7 +229,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
     return clientes
       .filter((c) => !c.esConsumidorFinal)
       .filter((c) => c.razonSocial.toLowerCase().includes(q) || c.cuit.includes(q))
-      .slice(0, 6);
+      .slice(0, 20);
   }, [clienteSearch, clientes]);
 
   function addToCart(articulo: Articulo) {
@@ -738,7 +739,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
             <div className="flex items-center justify-between rounded-lg bg-bg px-3 py-2">
               <div>
                 <p className="text-sm font-semibold">{selectedCliente.razonSocial}</p>
-                <p className="text-xs text-ink-faint">{selectedCliente.cuit}</p>
+                <DatosCliente cliente={selectedCliente} />
               </div>
               <button onClick={() => selectCliente(null)} className="text-xs font-medium text-danger">
                 Quitar
@@ -753,7 +754,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
                 className={FIELD}
               />
               {clienteSuggestions.length > 0 && (
-                <div className="absolute z-20 mt-1.5 w-full overflow-hidden rounded-lg border border-border bg-surface shadow-md">
+                <div className="absolute z-20 mt-1.5 max-h-80 w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-md">
                   {clienteSuggestions.map((c) => (
                     <button
                       key={c.id}
@@ -761,7 +762,7 @@ export default function VentasView({ initialClientes }: { initialClientes: Clien
                       className="block w-full border-b border-border px-3.5 py-2 text-left text-sm last:border-none hover:bg-bg"
                     >
                       <b>{c.razonSocial}</b>
-                      <p className="text-xs text-ink-faint">{c.cuit}</p>
+                      <DatosCliente cliente={c} />
                     </button>
                   ))}
                 </div>
